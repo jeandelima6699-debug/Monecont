@@ -26,7 +26,7 @@ Princípios decididos:
 - Telas prontas: boas-vindas, início, linha do tempo, lançar, metas, consultor, importar (OFX/CSV + colar texto), revisão, extrato, transação, contas a pagar, fixas, cartões, simulador "Posso comprar?", índice, ajustes.
 - Testado no navegador (fluxo completo). **Ainda não testado em celular real** (lembretes por notificação só funcionam no celular).
 - Backup: Ajustes → Exportar/Restaurar backup (`src/core/backup.ts` + `src/lib/backupFile.ts`). É o jeito de levar os dados entre aparelhos até existir a conta Monecont.
-- Versão web publicada pela Vercel (`vercel.json`, build `npx expo export -p web` → `dist`). Jean começou a usar no computador em 27/11/2026.
+- Versão web no ar em **https://monecont.vercel.app** (Vercel, time "Raízes", projeto `monecont`; `vercel.json`, build `npx expo export -p web` → `dist`). Cada push na branch principal publica sozinho. Jean começou a usar no computador em 27/11/2026.
 - Ícone e splash ainda são os padrões do Expo (placeholder).
 - Protótipo visual original: `prototipo/monecont.html`; prints do app: `prototipo/telas-app.png`.
 

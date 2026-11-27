@@ -41,6 +41,8 @@ Os dados ficam salvos **no próprio aparelho** (AsyncStorage; no navegador, o ar
 
 ## Versão web (Vercel)
 
+No ar em **https://monecont.vercel.app**.
+
 O `vercel.json` já configura a publicação: a Vercel roda `npx expo export -p web` e serve a pasta `dist` como site de página única. Com o repositório conectado na Vercel, cada envio para a branch principal publica sozinho. Para testar a versão final localmente: `npx expo export -p web` e `npx serve -s dist`.
 
 ## Estrutura
