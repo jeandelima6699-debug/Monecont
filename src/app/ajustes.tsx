@@ -1,10 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Platform } from 'react-native';
 
-import { accountBalance, formatDateBR, type FinanceState } from '@/core';
+import { accountBalance, backupFileName, formatDateBR, parseBackup, serializeBackup, today, type BackupSummary, type FinanceState } from '@/core';
+import { pickBackupText, saveBackupFile } from '@/lib/backupFile';
 import { useFinance } from '@/store/useFinance';
 import { Button, Card, Field, ListRow, Money, MoneyField, Screen, SectionHeader, T } from '@/ui/components';
 import { C } from '@/ui/theme';
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export default function Ajustes() {
   const s = useFinance();
@@ -13,6 +17,31 @@ export default function Ajustes() {
   const [newBal, setNewBal] = useState(0);
   const [confirm, setConfirm] = useState<'reset' | 'demo' | null>(null);
   const [formKey, setFormKey] = useState(0);
+  const [pendingRestore, setPendingRestore] = useState<{ state: FinanceState; summary: BackupSummary } | null>(null);
+  const [backupMsg, setBackupMsg] = useState<{ text: string; error?: boolean } | null>(null);
+
+  const exportBackup = async () => {
+    setBackupMsg(null);
+    try {
+      await saveBackupFile(backupFileName(today()), serializeBackup(s, new Date().toISOString()));
+      setBackupMsg({ text: `Backup salvo: ${plural(s.transactions.length, 'lançamento', 'lançamentos')}. Guarde o arquivo num lugar seguro (Drive, e-mail).` });
+    } catch (e) {
+      setBackupMsg({ text: `Não deu para salvar o backup. ${e instanceof Error ? e.message : ''}`.trim(), error: true });
+    }
+  };
+
+  const chooseBackup = async () => {
+    setBackupMsg(null);
+    try {
+      const text = await pickBackupText();
+      if (text === null) return;
+      const res = parseBackup(text, today());
+      if (!res.ok) setBackupMsg({ text: res.error, error: true });
+      else setPendingRestore({ state: res.state, summary: res.summary });
+    } catch (e) {
+      setBackupMsg({ text: `Não deu para ler o arquivo. ${e instanceof Error ? e.message : ''}`.trim(), error: true });
+    }
+  };
 
   return (
     <Screen title="Ajustes" back>
@@ -71,8 +100,42 @@ export default function Ajustes() {
 
       <SectionHeader title="Seus dados" />
       <Card>
+        <T variant="h3">Backup</T>
         <T variant="small">
-          Tudo fica salvo neste aparelho. Nenhum dado é enviado para servidores nesta versão. Sincronização entre aparelhos chega com a conta Monecont.
+          Tudo fica salvo só neste aparelho{Platform.OS === 'web' ? ' (neste navegador)' : ''}. Faça um backup de vez em quando e use-o para levar seus dados para outro aparelho.
+        </T>
+        {pendingRestore ? (
+          <>
+            <T color={C.coral}>
+              {`Trocar os dados atuais por este backup${pendingRestore.summary.exportedAt ? ` de ${formatDateBR(pendingRestore.summary.exportedAt.slice(0, 10))}` : ''}? ` +
+                `Ele tem ${plural(pendingRestore.summary.transactions, 'lançamento', 'lançamentos')}, ${plural(pendingRestore.summary.accounts, 'conta', 'contas')}, ` +
+                `${plural(pendingRestore.summary.cards, 'cartão', 'cartões')} e ${plural(pendingRestore.summary.goals, 'meta', 'metas')}. ` +
+                'Os dados de agora serão substituídos.'}
+            </T>
+            <Button
+              label="Sim, restaurar backup"
+              variant="danger"
+              onPress={() => {
+                s.restoreBackup(pendingRestore.state);
+                setPendingRestore(null);
+                setName(pendingRestore.state.profile.name);
+                setBackupMsg({ text: 'Backup restaurado.' });
+                router.replace(pendingRestore.state.profile.onboarded ? '/' : '/onboarding');
+              }}
+            />
+            <Button label="Cancelar" variant="ghost" onPress={() => setPendingRestore(null)} />
+          </>
+        ) : (
+          <>
+            <Button label="Exportar backup" icon="download" onPress={exportBackup} />
+            <Button label="Restaurar backup" icon="cloud-upload" variant="ghost" onPress={chooseBackup} />
+          </>
+        )}
+        {backupMsg && <T variant="small" color={backupMsg.error ? C.coral : C.mint}>{backupMsg.text}</T>}
+      </Card>
+      <Card>
+        <T variant="small">
+          Nenhum dado é enviado para servidores nesta versão. Sincronização automática entre aparelhos chega com a conta Monecont.
         </T>
         {confirm ? (
           <>

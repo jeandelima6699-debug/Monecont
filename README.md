@@ -37,7 +37,11 @@ Na primeira tela, **"Explorar com dados de exemplo"** carrega 3 meses de dados f
 | Simulador | "Posso comprar?": à vista vs. 3x, 6x, 10x, 12x e o efeito em cada mês |
 | Jogo | XP por comportamento (nunca por gastar), níveis, ligas, missões semanais, conquistas, semanas organizadas |
 
-Os dados ficam salvos **no próprio aparelho** (AsyncStorage). Nada é enviado para servidores nesta versão.
+Os dados ficam salvos **no próprio aparelho** (AsyncStorage; no navegador, o armazenamento local do site). Nada é enviado para servidores nesta versão. Em **Ajustes → Backup** dá para exportar todos os dados num arquivo `.json` e restaurar em outro aparelho ou navegador.
+
+## Versão web (Vercel)
+
+O `vercel.json` já configura a publicação: a Vercel roda `npx expo export -p web` e serve a pasta `dist` como site de página única. Com o repositório conectado na Vercel, cada envio para a branch principal publica sozinho. Para testar a versão final localmente: `npx expo export -p web` e `npx serve -s dist`.
 
 ## Estrutura
 

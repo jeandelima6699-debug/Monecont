@@ -61,6 +61,8 @@ interface Actions {
   completeOnboarding: (args: { name: string; objective: Objective; accounts: Omit<Account, 'id'>[]; cards: Omit<Card, 'id' | 'paidInvoices'>[] }) => void;
   loadDemo: () => void;
   resetAll: () => void;
+  /** Troca todos os dados pelos de um backup já validado. */
+  restoreBackup: (state: FinanceState) => void;
   setObjective: (o: Objective) => void;
 
   addTransaction: (t: NewTransaction) => void;
@@ -128,6 +130,7 @@ export const useFinance = create<FinanceStore>()(
         })),
 
       loadDemo: () => set(() => ({ ...demoState(today(), newId), celebrations: [] })),
+      restoreBackup: (state) => set(() => ({ ...state, celebrations: [] })),
       resetAll: () => set(() => ({ ...emptyState(today()), celebrations: [] })),
       setObjective: (objective) => set((s) => ({ profile: { ...s.profile, objective } })),
 

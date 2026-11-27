@@ -24,7 +24,9 @@ Princípios decididos:
 - Visual escuro fixo (azul-noite, dourado = progresso/XP, menta = positivo, coral = alerta). Fontes Sora, Inter, JetBrains Mono. Tokens em `src/ui/theme.ts`.
 - Núcleo em `src/core` (TypeScript puro, sem React), 40 testes Vitest passando.
 - Telas prontas: boas-vindas, início, linha do tempo, lançar, metas, consultor, importar (OFX/CSV + colar texto), revisão, extrato, transação, contas a pagar, fixas, cartões, simulador "Posso comprar?", índice, ajustes.
-- Testado no navegador (fluxo completo, sem erros). **Ainda não testado em celular real** (lembretes por notificação só funcionam no celular).
+- Testado no navegador (fluxo completo). **Ainda não testado em celular real** (lembretes por notificação só funcionam no celular).
+- Backup: Ajustes → Exportar/Restaurar backup (`src/core/backup.ts` + `src/lib/backupFile.ts`). É o jeito de levar os dados entre aparelhos até existir a conta Monecont.
+- Versão web publicada pela Vercel (`vercel.json`, build `npx expo export -p web` → `dist`). Jean começou a usar no computador em 27/11/2026.
 - Ícone e splash ainda são os padrões do Expo (placeholder).
 - Protótipo visual original: `prototipo/monecont.html`; prints do app: `prototipo/telas-app.png`.
 
@@ -47,3 +49,5 @@ Princípios decididos:
 ## Git
 - Branch de trabalho: `claude/personal-finance-gamified-app-2cgfcv` (é também a branch principal do repositório no GitHub).
 - Repositório: github.com/jeandelima6699-debug/monecont
+- O repositório é da conta `jeandelima6699-debug`; no PC do Jean o login padrão do Git é outra conta (`jeanlimasx`), por isso o remoto usa `https://jeandelima6699-debug@github.com/...`.
+- Jean trabalha em dois lugares (celular/nuvem e PC). O GitHub é a fonte da verdade: puxar antes de começar, enviar antes de trocar de lugar.
