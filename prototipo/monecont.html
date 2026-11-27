@@ -1,0 +1,548 @@
+<title>Monecont</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: documento de projeto em coluna única; galeria de telas do app (celulares) como peça central. Página segue o tema; o app tem identidade própria escura. */
+:root{
+  --bg:#F3F5F9; --surface:#FFFFFF; --fg:#121C2D; --muted:#5A6A80; --line:#DCE2EB;
+  --accent:#A66A0F; --accent-soft:#FBF1DF; --ok:#13865F; --bad:#C2413B;
+  --display:"Sora",ui-sans-serif,system-ui,sans-serif;
+  --body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  /* app (fixo, as telas do produto) */
+  --a-bg:#0D1828; --a-sf:#15243A; --a-sf2:#1C2F4A; --a-tx:#E9EFF7; --a-mu:#8A9FBA;
+  --a-gold:#F2B544; --a-mint:#4FD1A5; --a-coral:#FF7A6B; --a-blue:#6CA8FF;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0A111C; --surface:#111B2B; --fg:#E6ECF5; --muted:#93A3B9; --line:#223249;
+  --accent:#F2B544; --accent-soft:#2A2414; --ok:#4FD1A5; --bad:#FF7A6B; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0A111C; --surface:#111B2B; --fg:#E6ECF5; --muted:#93A3B9; --line:#223249;
+  --accent:#F2B544; --accent-soft:#2A2414; --ok:#4FD1A5; --bad:#FF7A6B; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:1120px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15;margin:0}
+p{margin:0}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* Hero */
+.hero{padding-block:56px 40px;display:grid;gap:20px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.hero h1{font-size:clamp(40px,7vw,72px);font-weight:800;letter-spacing:-.03em}
+.hero h1 span{color:var(--accent)}
+.lede{font-size:clamp(17px,2.2vw,21px);max-width:62ch;color:var(--fg)}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:8px}
+.role{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:grid;gap:4px}
+.role b{font-family:var(--display);font-size:16px}
+.role i{font-style:normal;color:var(--muted);font-size:14px}
+
+section{padding-block:48px 8px;display:grid;gap:22px}
+.sec-head{display:grid;gap:8px;max-width:70ch}
+.sec-head h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.02em}
+.sec-head p{color:var(--muted)}
+
+/* Gallery */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:36px 20px;justify-items:center}
+@media (max-width:700px){
+  .gallery{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;padding-bottom:12px;
+    margin-left:calc(-1 * max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right,0px)));
+    padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .shot{scroll-snap-align:center;flex:0 0 auto}
+}
+.shot{display:grid;gap:12px;width:290px;align-content:start}
+.cap{display:grid;gap:2px;padding-inline:4px}
+.cap b{font-family:var(--display);font-size:15px}
+.cap span{color:var(--muted);font-size:13.5px;line-height:1.5}
+.swipe{display:none;color:var(--muted);font-size:13px}
+@media (max-width:700px){.swipe{display:block}}
+
+/* Phone */
+.phone{width:290px;max-width:100%;border-radius:38px;padding:9px;background:#05080E;box-shadow:0 18px 40px -18px rgba(5,10,20,.55)}
+.scr{background:var(--a-bg);color:var(--a-tx);border-radius:30px;overflow:hidden;height:712px;display:flex;flex-direction:column;font-size:12px;line-height:1.4}
+.sb{display:flex;justify-content:space-between;padding:10px 20px 4px;font-size:10.5px;color:var(--a-mu);font-family:var(--mono)}
+.sc{flex:1;padding:6px 14px 10px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid #1E3150;padding:8px 6px 14px;font-size:9.5px;color:var(--a-mu);text-align:center}
+.nav .on{color:var(--a-gold);font-weight:600}
+.nav i{display:block;width:16px;height:16px;margin:0 auto 3px;border-radius:5px;border:1.6px solid currentColor}
+.t-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ttl{font-family:var(--display);font-size:17px;font-weight:700}
+.sub{color:var(--a-mu);font-size:11px}
+.card{background:var(--a-sf);border-radius:16px;padding:12px}
+.card2{background:var(--a-sf2);border-radius:12px;padding:10px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;padding:3px 8px;border-radius:99px}
+.p-gold{background:rgba(242,181,68,.15);color:var(--a-gold)}
+.p-mint{background:rgba(79,209,165,.14);color:var(--a-mint)}
+.p-coral{background:rgba(255,122,107,.15);color:var(--a-coral)}
+.p-blue{background:rgba(108,168,255,.15);color:var(--a-blue)}
+.big{font-family:var(--mono);font-weight:700;font-size:24px;letter-spacing:-.02em}
+.mint{color:var(--a-mint)} .coral{color:var(--a-coral)} .gold{color:var(--a-gold)} .mu{color:var(--a-mu)}
+.bar{height:7px;border-radius:99px;background:#24395A;overflow:hidden}
+.bar>span{display:block;height:100%;border-radius:99px}
+.list{display:flex;flex-direction:column}
+.li{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #20344F;gap:8px}
+.li:last-child{border-bottom:0}
+.li .n{display:flex;align-items:center;gap:8px;min-width:0}
+.dot{width:26px;height:26px;border-radius:8px;flex:0 0 auto;display:grid;place-items:center;font-size:10px;font-weight:700;font-family:var(--mono)}
+.v{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:11.5px;white-space:nowrap}
+.btn{background:var(--a-gold);color:#1A1406;font-weight:700;text-align:center;padding:10px;border-radius:12px;font-size:12px}
+.btn.ghost{background:transparent;color:var(--a-tx);border:1px solid #2A4266}
+.chk{width:16px;height:16px;border-radius:5px;background:var(--a-mint);display:grid;place-items:center;flex:0 0 auto}
+.chk svg{width:10px;height:10px}
+.chk.off{background:transparent;border:1.5px solid #3A5578}
+.ins{border:1px solid rgba(242,181,68,.35);background:linear-gradient(180deg,rgba(242,181,68,.09),rgba(242,181,68,.02))}
+.bub{padding:9px 11px;border-radius:14px;max-width:88%;font-size:11.5px}
+.bub.me{align-self:flex-end;background:var(--a-blue);color:#081426;border-bottom-right-radius:4px}
+.bub.ai{align-self:flex-start;background:var(--a-sf);border-bottom-left-radius:4px}
+.badges{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bdg{aspect-ratio:1;border-radius:14px;display:grid;place-items:center;text-align:center;font-size:8.5px;padding:4px;line-height:1.2;max-width:100%}
+.bdg svg{width:20px;height:20px;margin-bottom:2px}
+
+/* Tables & content */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:14px}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600;width:36%}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.mod{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:6px;align-content:start}
+.mod h3{font-size:16px}
+.mod p{color:var(--muted);font-size:14px}
+.mod .tag{justify-self:start;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:10px;align-content:start}
+.box h3{font-size:18px}
+.box ul{margin:0;padding-left:18px;display:grid;gap:6px;color:var(--fg)}
+.box li::marker{color:var(--accent)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.step{padding:18px;display:grid;gap:6px;border-right:1px solid var(--line);align-content:start}
+.step:last-child{border-right:0}
+@media (max-width:860px){.step{border-right:0;border-bottom:1px solid var(--line)}.step:last-child{border-bottom:0}}
+.step .when{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700}
+.step b{font-family:var(--display)}
+.step p{color:var(--muted);font-size:14px}
+.note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:14px 16px;border-radius:0 10px 10px 0;font-size:14.5px;max-width:80ch}
+.pipeline{font-family:var(--mono);font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pipeline span{background:var(--surface);border:1px solid var(--line);padding:5px 10px;border-radius:8px}
+.pipeline em{color:var(--muted);font-style:normal}
+footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion:no-preference){.shot{transition:transform .25s}.shot:hover{transform:translateY(-4px)}}
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">Projeto de produto · v0.1 · novembro 2026</div>
+  <h1>Mone<span>cont</span></h1>
+  <p class="lede">Um consultor financeiro pessoal com alma de jogo. Em 5 minutos por semana você sabe para onde o dinheiro vai, como ele vai estar nos próximos meses e qual é o próximo passo.</p>
+  <div class="roles">
+    <div class="role"><b>Registro</b><i>Contas, cartões, fixas, parcelas e investimentos num lugar só.</i></div>
+    <div class="role"><b>Projeção</b><i>Os próximos 12 meses calculados com parcelas e contas fixas.</i></div>
+    <div class="role"><b>Consultor</b><i>Analisa cada área de gasto e monta a estratégia para o seu objetivo.</i></div>
+  </div>
+</header>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Como vai ficar</div>
+    <h2>As telas principais</h2>
+    <p>Protótipo com dados de exemplo de uma pessoa fictícia com renda de R$ 5.400. Os números aparecem primeiro; o jogo fica em volta.</p>
+    <p class="swipe">Deslize para o lado para ver as 7 telas →</p>
+  </div>
+
+  <div class="gallery">
+
+    <!-- 1 INÍCIO -->
+    <div class="shot">
+      <div class="phone"><div class="scr">
+        <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="sc">
+          <div class="t-row">
+            <div><div class="sub">Quinta, 27 de novembro</div><div class="ttl">Olá, Rafa</div></div>
+            <span class="pill p-gold">Nv 7 · Construção</span>
+          </div>
+          <div class="card" style="display:flex;gap:12px;align-items:center">
+            <svg width="74" height="74" viewBox="0 0 74 74" aria-hidden="true">
+              <circle cx="37" cy="37" r="31" fill="none" stroke="#24395A" stroke-width="8"/>
+              <circle cx="37" cy="37" r="31" fill="none" stroke="#F2B544" stroke-width="8" stroke-linecap="round" stroke-dasharray="125 195" transform="rotate(-90 37 37)"/>
+              <text x="37" y="41" text-anchor="middle" fill="#E9EFF7" font-family="JetBrains Mono,monospace" font-weight="700" font-size="16">642</text>
+            </svg>
+            <div style="display:grid;gap:3px">
+              <div class="sub">Índice Monecont</div>
+              <div style="font-weight:600">Saúde financeira boa</div>
+              <span class="pill p-mint">▲ +38 no mês</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="sub">Livre para gastar em novembro</div>
+            <div class="big">R$ 1.284<span class="mu" style="font-size:15px">,60</span></div>
+            <div class="bar" style="margin-top:6px"><span style="width:62%;background:var(--a-mint)"></span></div>
+            <div class="t-row sub" style="margin-top:4px"><span>62% do variável usado</span><span>3 dias restantes</span></div>
+          </div>
+          <div class="card ins">
+            <div class="t-row"><span class="pill p-gold">Consultor</span><span class="sub">insight do dia</span></div>
+            <p style="margin-top:6px">Delivery somou <b>R$ 412</b> este mês, 38% acima da sua média. Cortar 2 pedidos por semana acelera sua reserva em <b class="gold">2 meses</b>.</p>
+          </div>
+          <div class="card">
+            <div class="t-row" style="margin-bottom:4px"><b>Próximas contas</b><span class="sub">ver todas</span></div>
+            <div class="list">
+              <div class="li"><div class="n"><div class="dot" style="background:#2A2414;color:#F2B544">28</div><span>Conta de luz</span></div><span class="v">R$ 186,40</span></div>
+              <div class="li"><div class="n"><div class="dot" style="background:#1B2C4A;color:#6CA8FF">05</div><span>Fatura Nubank</span></div><span class="v">R$ 1.932,10</span></div>
+            </div>
+          </div>
+          <div class="card2">
+            <div class="t-row"><span><b>Missão</b> · revisar 3 assinaturas</span><span class="pill p-gold">+40 XP</span></div>
+            <div class="bar" style="margin-top:6px"><span style="width:66%;background:var(--a-gold)"></span></div>
+          </div>
+        </div>
+        <div class="nav"><div class="on"><i></i>Início</div><div><i></i>Futuro</div><div><i></i>Lançar</div><div><i></i>Metas</div><div><i></i>Consultor</div></div>
+      </div></div>
+      <div class="cap"><b>1 · Início</b><span>Placar de saúde financeira, quanto ainda pode gastar no mês, contas que vencem e o conselho do dia.</span></div>
+    </div>
+
+    <!-- 2 RAIO-X -->
+    <div class="shot">
+      <div class="phone"><div class="scr">
+        <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="sc">
+          <div><div class="sub">Importação concluída</div><div class="ttl">Seu Raio-X</div></div>
+          <div class="card" style="display:grid;gap:6px">
+            <div class="t-row"><span>extrato_itau_nov.ofx</span><span class="pill p-mint">lido</span></div>
+            <div class="t-row"><span>fatura_nubank.pdf</span><span class="pill p-mint">lido</span></div>
+            <div class="sub">01/09 a 26/11 · 3 meses analisados</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center">
+            <div class="card2"><div class="big" style="font-size:18px">214</div><div class="sub">transações</div></div>
+            <div class="card2"><div class="big gold" style="font-size:18px">9</div><div class="sub">recorrentes</div></div>
+            <div class="card2"><div class="big mu" style="font-size:18px">3</div><div class="sub">duplicadas ignoradas</div></div>
+          </div>
+          <div class="card">
+            <div class="t-row" style="margin-bottom:2px"><b>Viraram despesas fixas?</b><span class="sub">toque p/ editar</span></div>
+            <div class="list">
+              <div class="li"><div class="n"><span class="chk"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" stroke="#0D1828" stroke-width="1.8" fill="none"/></svg></span><span>Aluguel · dia 10</span></div><span class="v">R$ 1.650,00</span></div>
+              <div class="li"><div class="n"><span class="chk"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" stroke="#0D1828" stroke-width="1.8" fill="none"/></svg></span><span>Academia · dia 5</span></div><span class="v">R$ 119,90</span></div>
+              <div class="li"><div class="n"><span class="chk"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" stroke="#0D1828" stroke-width="1.8" fill="none"/></svg></span><span>Internet · dia 15</span></div><span class="v">R$ 99,90</span></div>
+              <div class="li"><div class="n"><span class="chk"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" stroke="#0D1828" stroke-width="1.8" fill="none"/></svg></span><span>Streaming (2)</span></div><span class="v">R$ 77,80</span></div>
+              <div class="li"><div class="n"><span class="chk off"></span><span>App de cursos <span class="pill p-coral">sem uso?</span></span></div><span class="v">R$ 39,90</span></div>
+              <div class="li"><div class="n"><span class="chk"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" stroke="#0D1828" stroke-width="1.8" fill="none"/></svg></span><span>Salário · dia 5</span></div><span class="v mint">+R$ 5.400,00</span></div>
+            </div>
+          </div>
+          <div class="card2 t-row"><span><b class="gold">4 parcelamentos</b> achados na fatura</span><span class="sub">ver →</span></div>
+          <div class="btn">Confirmar e ver diagnóstico</div>
+        </div>
+        <div class="nav"><div><i></i>Início</div><div><i></i>Futuro</div><div class="on"><i></i>Lançar</div><div><i></i>Metas</div><div><i></i>Consultor</div></div>
+      </div></div>
+      <div class="cap"><b>2 · Raio-X do extrato</b><span>Para quem está no meio do mês: sobe o extrato e o app acha recorrências, parcelas e duplicatas sozinho.</span></div>
+    </div>
+
+    <!-- 3 FUTURO -->
+    <div class="shot">
+      <div class="phone"><div class="scr">
+        <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="sc">
+          <div><div class="sub">Próximos 6 meses</div><div class="ttl">Linha do tempo</div></div>
+          <div class="card">
+            <div class="sub" style="margin-bottom:6px">Sobra projetada por mês</div>
+            <svg viewBox="0 0 250 170" width="100%" aria-label="Sobra projetada de dezembro a maio">
+              <line x1="20" y1="110" x2="248" y2="110" stroke="#3A5578" stroke-width="1"/>
+              <text x="16" y="113" text-anchor="end" fill="#8A9FBA" font-size="8" font-family="JetBrains Mono,monospace">0</text>
+              <line x1="20" y1="30" x2="248" y2="30" stroke="#20344F" stroke-width="1" stroke-dasharray="3 3"/>
+              <text x="16" y="33" text-anchor="end" fill="#8A9FBA" font-size="8" font-family="JetBrains Mono,monospace">1k</text>
+              <!-- scale: 80px = R$1000 -->
+              <rect x="28" y="65" width="26" height="45" rx="5" fill="#4FD1A5"/><text x="41" y="60" text-anchor="middle" fill="#E9EFF7" font-size="8.5" font-family="JetBrains Mono,monospace">560</text>
+              <rect x="65" y="110" width="26" height="30" rx="5" fill="#FF7A6B"/><text x="78" y="152" text-anchor="middle" fill="#FF7A6B" font-size="8.5" font-family="JetBrains Mono,monospace">-380</text>
+              <rect x="102" y="82" width="26" height="28" rx="5" fill="#4FD1A5"/><text x="115" y="77" text-anchor="middle" fill="#E9EFF7" font-size="8.5" font-family="JetBrains Mono,monospace">350</text>
+              <rect x="139" y="46" width="26" height="64" rx="5" fill="#4FD1A5"/><text x="152" y="41" text-anchor="middle" fill="#E9EFF7" font-size="8.5" font-family="JetBrains Mono,monospace">800</text>
+              <rect x="176" y="38" width="26" height="72" rx="5" fill="#4FD1A5"/><text x="189" y="33" text-anchor="middle" fill="#E9EFF7" font-size="8.5" font-family="JetBrains Mono,monospace">900</text>
+              <rect x="213" y="34" width="26" height="76" rx="5" fill="#4FD1A5"/><text x="226" y="29" text-anchor="middle" fill="#E9EFF7" font-size="8.5" font-family="JetBrains Mono,monospace">950</text>
+              <g fill="#8A9FBA" font-size="8.5" text-anchor="middle" font-family="Inter,sans-serif">
+                <text x="41" y="166">dez</text><text x="78" y="166">jan</text><text x="115" y="166">fev</text><text x="152" y="166">mar</text><text x="189" y="166">abr</text><text x="226" y="166">mai</text>
+              </g>
+            </svg>
+          </div>
+          <div class="card2" style="border:1px solid rgba(255,122,107,.4)">
+            <div class="t-row"><b class="coral">Janeiro fecha no vermelho</b><span class="pill p-coral">-R$ 380</span></div>
+            <p class="mu" style="margin-top:4px">IPVA (R$ 1.120) + material escolar. Guardar R$ 190 em dez e fev resolve.</p>
+          </div>
+          <div class="card">
+            <b>Folgas chegando</b>
+            <div class="list" style="margin-top:4px">
+              <div class="li"><span>Geladeira 10x termina</span><span class="v mint">mar · +R$ 289</span></div>
+              <div class="li"><span>Curso online 6x termina</span><span class="v mint">abr · +R$ 150</span></div>
+            </div>
+          </div>
+          <div class="btn ghost">Simular cenário: "e se…"</div>
+        </div>
+        <div class="nav"><div><i></i>Início</div><div class="on"><i></i>Futuro</div><div><i></i>Lançar</div><div><i></i>Metas</div><div><i></i>Consultor</div></div>
+      </div></div>
+      <div class="cap"><b>3 · Linha do tempo</b><span>Renda menos fixas, parcelas, contas e média de variáveis, mês a mês. Avisa antes do mês apertado.</span></div>
+    </div>
+
+    <!-- 4 CARTÕES -->
+    <div class="shot">
+      <div class="phone"><div class="scr">
+        <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="sc">
+          <div class="t-row"><div class="ttl">Cartões</div><span class="pill p-blue">2 cartões</span></div>
+          <div style="border-radius:16px;padding:14px;background:linear-gradient(135deg,#3B2A6B,#1C2F4A);display:grid;gap:12px">
+            <div class="t-row"><b>Nubank</b><span class="sub" style="color:#C9D6E8">fecha 28 · vence 05</span></div>
+            <div><div class="sub" style="color:#C9D6E8">Fatura atual</div><div class="big">R$ 1.932,10</div></div>
+          </div>
+          <div class="card">
+            <div class="t-row"><span>Limite comprometido</span><span class="v">R$ 4.870 / 8.000</span></div>
+            <div class="bar" style="margin-top:6px;display:flex"><span style="width:24%;background:var(--a-blue);border-radius:99px 0 0 99px"></span><span style="width:37%;background:var(--a-gold);border-radius:0"></span></div>
+            <div class="t-row sub" style="margin-top:4px"><span><b style="color:#6CA8FF">■</b> fatura atual</span><span><b class="gold">■</b> parcelas futuras</span></div>
+          </div>
+          <div class="card">
+            <b>Parcelas ativas</b>
+            <div class="list" style="margin-top:2px">
+              <div class="li"><div class="n"><span>Geladeira</span><span class="pill p-blue">7/10</span></div><span class="v">R$ 289,00</span></div>
+              <div class="li"><div class="n"><span>Curso online</span><span class="pill p-blue">2/6</span></div><span class="v">R$ 150,00</span></div>
+              <div class="li"><div class="n"><span>Tênis</span><span class="pill p-blue">3/4</span></div><span class="v">R$ 112,45</span></div>
+              <div class="li"><div class="n"><span>Passagem</span><span class="pill p-blue">1/5</span></div><span class="v">R$ 236,00</span></div>
+            </div>
+          </div>
+          <div class="card2 ins" style="display:grid;gap:4px">
+            <b>Antes de parcelar</b>
+            <span class="mu">Celular R$ 3.000 em 10x deixa janeiro em <b class="coral">-R$ 680</b>. Em 6x a partir de março, nenhum mês fica negativo.</span>
+          </div>
+          <div class="sub" style="text-align:center">Melhor dia de compra: <b class="gold">29</b></div>
+        </div>
+        <div class="nav"><div><i></i>Início</div><div class="on"><i></i>Futuro</div><div><i></i>Lançar</div><div><i></i>Metas</div><div><i></i>Consultor</div></div>
+      </div></div>
+      <div class="cap"><b>4 · Cartões e parcelas</b><span>Fatura atual, limite preso em parcelas futuras e simulação de compra antes de passar o cartão.</span></div>
+    </div>
+
+    <!-- 5 CONSULTOR -->
+    <div class="shot">
+      <div class="phone"><div class="scr">
+        <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="sc">
+          <div class="t-row"><div><div class="sub">Objetivo: montar reserva</div><div class="ttl">Consultor</div></div><span class="pill p-gold">90 dias de dados</span></div>
+          <div class="card">
+            <div class="t-row" style="margin-bottom:6px"><b>Plano de dezembro</b><span class="sub">renda R$ 5.400</span></div>
+            <div style="display:flex;height:12px;border-radius:99px;overflow:hidden;gap:2px">
+              <span style="flex:55;background:#6CA8FF"></span><span style="flex:15;background:#B28BFF"></span><span style="flex:20;background:#F2B544"></span><span style="flex:10;background:#4FD1A5"></span>
+            </div>
+            <div class="list" style="margin-top:6px">
+              <div class="li"><span><b style="color:#6CA8FF">■</b> Essenciais 55%</span><span class="v">R$ 2.970</span></div>
+              <div class="li"><span><b style="color:#B28BFF">■</b> Estilo de vida 15%</span><span class="v">R$ 810</span></div>
+              <div class="li"><span><b class="gold">■</b> Reserva 20%</span><span class="v">R$ 1.080</span></div>
+              <div class="li"><span><b class="mint">■</b> Investir 10%</span><span class="v">R$ 540</span></div>
+            </div>
+          </div>
+          <div class="bub me">Posso comprar um celular de R$ 3 mil em dezembro?</div>
+          <div class="bub ai">Pode, com ajuste. À vista atrasa sua reserva em 3 meses. Em 6x a partir de março nenhum mês fica negativo e a reserva atrasa só 1 mês. <b class="gold">Recomendo a segunda opção.</b></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <span class="pill p-blue">Simular 6x</span><span class="pill p-blue">Por que 55%?</span>
+          </div>
+          <div class="card2 t-row" style="margin-top:auto"><span class="mu">Pergunte qualquer coisa…</span><span class="pill p-gold">↑</span></div>
+        </div>
+        <div class="nav"><div><i></i>Início</div><div><i></i>Futuro</div><div><i></i>Lançar</div><div><i></i>Metas</div><div class="on"><i></i>Consultor</div></div>
+      </div></div>
+      <div class="cap"><b>5 · Consultor</b><span>Distribuição da renda sugerida com base no histórico e respostas com números reais da pessoa.</span></div>
+    </div>
+
+    <!-- 6 METAS -->
+    <div class="shot">
+      <div class="phone"><div class="scr">
+        <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="sc">
+          <div class="t-row"><div class="ttl">Metas</div><span class="pill p-gold">2.340 XP</span></div>
+          <div class="card" style="display:grid;gap:6px">
+            <div class="t-row"><b>Reserva de emergência</b><span class="pill p-mint">no ritmo</span></div>
+            <div class="t-row"><span class="big" style="font-size:19px">R$ 7.380</span><span class="mu v">de R$ 18.000</span></div>
+            <div class="bar" style="height:10px"><span style="width:41%;background:linear-gradient(90deg,#F2B544,#4FD1A5)"></span></div>
+            <div class="t-row sub"><span>41% · 6× seu custo fixo</span><span>previsão out/2027</span></div>
+            <div class="sub">Aporte automático: <b style="color:#E9EFF7">R$ 650 todo dia 5</b></div>
+          </div>
+          <div class="card" style="display:grid;gap:6px">
+            <div class="t-row"><b>Viagem Nordeste</b><span class="pill p-coral">atrasada</span></div>
+            <div class="bar"><span style="width:22%;background:var(--a-coral)"></span></div>
+            <div class="t-row sub"><span>R$ 880 de R$ 4.000</span><span>jul/2027</span></div>
+          </div>
+          <div class="card2">
+            <div class="t-row"><b>Missões da semana</b><span class="sub">2 de 3</span></div>
+            <div class="list" style="margin-top:2px">
+              <div class="li"><div class="n"><span class="chk"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" stroke="#0D1828" stroke-width="1.8" fill="none"/></svg></span><span>Pagar fatura sem juros</span></div><span class="pill p-gold">+60</span></div>
+              <div class="li"><div class="n"><span class="chk"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" stroke="#0D1828" stroke-width="1.8" fill="none"/></svg></span><span>Guardar R$ 50 extra</span></div><span class="pill p-gold">+40</span></div>
+              <div class="li"><div class="n"><span class="chk off"></span><span>Revisar 3 assinaturas</span></div><span class="pill p-gold">+40</span></div>
+            </div>
+          </div>
+          <div class="badges">
+            <div class="bdg" style="background:rgba(242,181,68,.14);color:#F2B544"><div><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 10.2l2.4 2.3 4.6-5" stroke="currentColor" stroke-width="2" fill="none"/></svg><br>1º mês no azul</div></div>
+            <div class="bdg" style="background:rgba(79,209,165,.13);color:#4FD1A5"><div><svg viewBox="0 0 20 20"><rect x="3" y="7" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 7V5h6v2" stroke="currentColor" stroke-width="2" fill="none"/></svg><br>Reserva de 1 mês</div></div>
+            <div class="bdg" style="background:rgba(108,168,255,.13);color:#6CA8FF"><div><svg viewBox="0 0 20 20"><rect x="2.5" y="5" width="15" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 9h15" stroke="currentColor" stroke-width="2"/></svg><br>Sem rotativo 6m</div></div>
+            <div class="bdg" style="background:#18273E;color:#5B6F8C"><div><svg viewBox="0 0 20 20"><rect x="5" y="9" width="10" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 9V6.5a3 3 0 016 0V9" stroke="currentColor" stroke-width="2" fill="none"/></svg><br>Última parcela</div></div>
+          </div>
+        </div>
+        <div class="nav"><div><i></i>Início</div><div><i></i>Futuro</div><div><i></i>Lançar</div><div class="on"><i></i>Metas</div><div><i></i>Consultor</div></div>
+      </div></div>
+      <div class="cap"><b>6 · Metas e missões</b><span>Aporte calculado, previsão de chegada, missões pequenas e conquistas que só vêm com progresso real.</span></div>
+    </div>
+
+    <!-- 7 INVESTIMENTOS -->
+    <div class="shot">
+      <div class="phone"><div class="scr">
+        <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div class="sc">
+          <div class="t-row"><div class="ttl">Investimentos</div><span class="pill p-blue">perfil moderado</span></div>
+          <div class="card">
+            <div class="sub">Patrimônio investido</div>
+            <div class="big">R$ 12.640<span class="mu" style="font-size:15px">,00</span></div>
+            <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><span class="pill p-mint">12 meses +11,4%</span><span class="pill p-blue">102% do CDI</span></div>
+          </div>
+          <div class="card">
+            <b>Por classe</b>
+            <div style="display:flex;height:12px;border-radius:99px;overflow:hidden;gap:2px;margin-top:8px">
+              <span style="flex:58;background:#6CA8FF"></span><span style="flex:18;background:#4FD1A5"></span><span style="flex:16;background:#F2B544"></span><span style="flex:8;background:#B28BFF"></span>
+            </div>
+            <div class="list" style="margin-top:6px">
+              <div class="li"><span><b style="color:#6CA8FF">■</b> Renda fixa (reserva)</span><span class="v">58%</span></div>
+              <div class="li"><span><b class="mint">■</b> Tesouro IPCA+</span><span class="v">18%</span></div>
+              <div class="li"><span><b class="gold">■</b> FIIs</span><span class="v">16%</span></div>
+              <div class="li"><span><b style="color:#B28BFF">■</b> Ações</span><span class="v">8%</span></div>
+            </div>
+          </div>
+          <div class="card2 ins" style="display:grid;gap:4px">
+            <b>Ordem certa</b>
+            <span class="mu">Reserva em 41%. Até chegar a 100%, o consultor sugere priorizar liquidez diária antes de aumentar renda variável.</span>
+          </div>
+          <div class="card2">
+            <div class="t-row"><b>Simulador</b><span class="sub">10% a.a.</span></div>
+            <p class="mu" style="margin-top:4px">R$ 540/mês por 10 anos ≈ <b class="gold">R$ 110 mil</b></p>
+          </div>
+        </div>
+        <div class="nav"><div><i></i>Início</div><div><i></i>Futuro</div><div><i></i>Lançar</div><div class="on"><i></i>Metas</div><div><i></i>Consultor</div></div>
+      </div></div>
+      <div class="cap"><b>7 · Investimentos</b><span>Carteira, rentabilidade vs. CDI e planejamento ligado às metas. Educativo, sem indicar produto específico.</span></div>
+    </div>
+
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Pesquisa</div>
+    <h2>O que o povo reclama, e a nossa resposta</h2>
+    <p>Base: avaliações e reclamações de Mobills, Organizze, YNAB, Monarch, Copilot e outros. As queixas se repetem aqui e lá fora.</p>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Reclamação</th><th>Como o Monecont resolve</th></tr></thead>
+    <tbody>
+      <tr><td>"Vira um segundo emprego"</td><td>Extrato importado e categorizado sozinho. A pessoa só confirma o que o app teve dúvida. Meta: menos de 5 min por semana.</td></tr>
+      <tr><td>Sincronização bancária quebra, saldo diverge</td><td>Open Finance e importação de extrato como plano B sempre disponível. Conciliação mostra a diferença e propõe o ajuste.</td></tr>
+      <tr><td>Reimportar duplica tudo</td><td>Cada transação tem uma impressão digital. Pode subir o mesmo extrato quantas vezes quiser.</td></tr>
+      <tr><td>Caro pelo básico</td><td>Grátis de verdade no essencial. Pago só para consultor avançado, Open Finance e investimentos.</td></tr>
+      <tr><td>Culpa ao ficar para trás</td><td>Sem streak que zera. Quem volta ganha uma missão de "reorganizar", não uma bronca.</td></tr>
+      <tr><td>Só mostra o passado</td><td>Linha do tempo de 12 meses com parcelas e fixas.</td></tr>
+      <tr><td>Complexo demais</td><td>Três modos de orçamento: Simples, Envelopes e Base zero.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Escopo</div>
+    <h2>Módulos do aplicativo</h2>
+  </div>
+  <div class="mods">
+    <div class="mod"><span class="tag">Fase 1</span><h3>Raio-X inicial</h3><p>Objetivo primeiro, depois extrato ou banco. Diagnóstico e primeira missão em menos de 3 minutos.</p></div>
+    <div class="mod"><span class="tag">Fase 1</span><h3>Lançamentos</h3><p>3 toques, categoria sugerida, regras que aprendem com cada correção.</p></div>
+    <div class="mod"><span class="tag">Fase 1</span><h3>Despesas fixas</h3><p>Detectadas no extrato. Alerta de reajuste e de assinatura esquecida.</p></div>
+    <div class="mod"><span class="tag">Fase 1</span><h3>Contas a pagar</h3><p>Lembretes antes e no vencimento, Pix e código de barras guardados, calendário do mês.</p></div>
+    <div class="mod"><span class="tag">Fase 1</span><h3>Cartões e parcelas</h3><p>Fatura futura, limite comprometido, melhor dia de compra, simulador.</p></div>
+    <div class="mod"><span class="tag">Fase 1</span><h3>Linha do tempo</h3><p>12 meses projetados, alerta de mês negativo, cenários "e se".</p></div>
+    <div class="mod"><span class="tag">Fase 1</span><h3>Metas</h3><p>Aporte calculado, reserva de emergência automática, bola de neve ou avalanche para dívidas.</p></div>
+    <div class="mod"><span class="tag">Fase 2</span><h3>Consultor</h3><p>Diagnóstico por área, estratégia por objetivo, plano de distribuição, chat.</p></div>
+    <div class="mod"><span class="tag">Fase 2</span><h3>Open Finance e PDF</h3><p>Conexão bancária via agregador e leitura de extratos e faturas em PDF.</p></div>
+    <div class="mod"><span class="tag">Fase 2</span><h3>Finanças a dois</h3><p>Espaço compartilhado, divisão de despesas, metas do casal.</p></div>
+    <div class="mod"><span class="tag">Fase 3</span><h3>Investimentos</h3><p>Carteira, rentabilidade vs. CDI e IPCA, perfil, simuladores ligados às metas.</p></div>
+    <div class="mod"><span class="tag">Fase 3</span><h3>Imposto de Renda</h3><p>Despesas dedutíveis marcadas no ano e resumo pronto para a declaração.</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Inteligência</div>
+    <h2>Como o consultor fica mais esperto</h2>
+    <p>Quanto mais tempo de dados, mais específico o conselho.</p>
+  </div>
+  <div class="steps">
+    <div class="step"><span class="when">Dia 1</span><b>Extrato importado</b><p>Raio-X, despesas fixas detectadas, primeira missão.</p></div>
+    <div class="step"><span class="when">30 dias</span><b>Renda real e ritmo</b><p>Orçamento sugerido e alertas como "70% do lazer usado até o dia 12".</p></div>
+    <div class="step"><span class="when">90 dias</span><b>Padrões</b><p>Plano de distribuição, previsões e estratégia por área de gasto.</p></div>
+    <div class="step"><span class="when">12 meses</span><b>Ciclo anual</b><p>IPVA, IPTU, material escolar e 13º entram no planejamento sozinhos.</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Jogo com seriedade</div>
+    <h2>Regras da gamificação</h2>
+  </div>
+  <div class="cols">
+    <div class="box"><h3>Princípios</h3><ul>
+      <li>Números primeiro, jogo em volta. O XP nunca esconde o saldo.</li>
+      <li>Recompensa comportamento, nunca gasto.</li>
+      <li>Sem culpa: nada de vidas perdidas ou streak que zera.</li>
+      <li>O nível sobe porque a vida financeira melhorou de verdade.</li>
+    </ul></div>
+    <div class="box"><h3>Elementos</h3><ul>
+      <li><b>Índice Monecont (0–1000):</b> reserva, dívidas, % poupado, contas em dia.</li>
+      <li><b>Níveis:</b> Fundação, Construção, Crescimento, Liberdade.</li>
+      <li><b>Missões semanais</b> pequenas e concretas.</li>
+      <li><b>Temporada mensal:</b> o fechamento do mês vira uma retrospectiva.</li>
+      <li><b>Semanas organizadas</b> no lugar do streak diário.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Integração bancária</div>
+    <h2>O caminho realista</h2>
+  </div>
+  <div class="cols">
+    <div class="box"><h3>Fase 1 · Importar arquivo</h3>
+      <p>Custo zero, funciona com qualquer banco. OFX é o mais fácil, CSV é médio, PDF exige modelos por banco e IA para layouts desconhecidos.</p>
+      <div class="pipeline"><span>arquivo</span><em>→</em><span>leitura</span><em>→</em><span>deduplicação</span><em>→</em><span>categorias</span><em>→</em><span>recorrências</span><em>→</em><span>revisão</span></div>
+    </div>
+    <div class="box"><h3>Fase 2 · Open Finance</h3>
+      <p>Via agregadores autorizados como Pluggy ou Belvo. Relatos de custo entre R$ 2,5 mil e R$ 6 mil por mês nos planos iniciais, então fica no plano pago. A importação de arquivo continua sempre disponível.</p>
+    </div>
+  </div>
+  <p class="note"><b>Ponto regulatório:</b> indicar um produto de investimento específico para uma pessoa é consultoria de valores mobiliários (Resolução CVM 19/2021) e exige autorização. O consultor do app trabalha com planejamento e educação: quanto, quando, qual classe e por quê.</p>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="eyebrow">Construção</div>
+    <h2>Roadmap e tecnologia</h2>
+  </div>
+  <div class="steps">
+    <div class="step"><span class="when">Fase 1 · ~12 sem</span><b>Clareza</b><p>Contas, cartões, importação OFX/CSV, fixas, lembretes, parcelas, linha do tempo, metas, Índice e missões.</p></div>
+    <div class="step"><span class="when">Fase 2</span><b>Consultor</b><p>PDF, chat do consultor, plano de distribuição, Open Finance, finanças a dois, widget, voz.</p></div>
+    <div class="step"><span class="when">Fase 3</span><b>Patrimônio</b><p>Investimentos completos, Imposto de Renda, planejamento anual, parcerias reguladas.</p></div>
+  </div>
+  <div class="cols">
+    <div class="box"><h3>Stack</h3><ul>
+      <li>React Native + Expo + TypeScript (Android e iOS)</li>
+      <li>Supabase: Postgres, login, arquivos, funções</li>
+      <li>IA (Claude) para categorização difícil, PDF e consultor</li>
+      <li>SQLite local para lançar offline</li>
+    </ul></div>
+    <div class="box"><h3>Regra de ouro</h3><p>Cálculos financeiros são código testado, sempre. A IA explica, interpreta e sugere, mas nunca é a fonte do saldo.</p></div>
+    <div class="box"><h3>Plano de negócio</h3><ul>
+      <li><b>Grátis:</b> tudo da Fase 1.</li>
+      <li><b>Pro (~R$ 14,90/mês):</b> consultor completo, Open Finance, PDF ilimitado, investimentos.</li>
+    </ul></div>
+  </div>
+</section>
+
+<footer>Documento completo no repositório: <span class="num">PROJETO.md</span>. Todos os nomes e valores das telas são exemplos.</footer>
+</div>
