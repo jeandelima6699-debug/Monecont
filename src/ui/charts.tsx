@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg';
 
 import { formatCompact, monthLabel, type MonthKey } from '@/core';
@@ -82,7 +82,6 @@ export function BalanceBars({
                   rx={5}
                   fill={neg ? C.coral : C.mint}
                   opacity={selected && !isSel ? 0.45 : 1}
-                  onPress={onSelect ? () => onSelect(d.month) : undefined}
                 />
                 <SvgText x={x + barW / 2} y={labelY} textAnchor="middle" fill={neg ? C.coral : C.text} fontFamily={F.mono} fontSize={9}>
                   {formatCompact(d.balance)}
@@ -95,6 +94,20 @@ export function BalanceBars({
           })}
         </Svg>
       )}
+      {/* Toque fica numa camada de Pressable por cima do gráfico: onPress em forma SVG
+          não funciona na web, e a coluna inteira é um alvo de toque maior que a barra. */}
+      {width > 0 &&
+        onSelect &&
+        data.map((d, i) => (
+          <Pressable
+            key={d.month}
+            onPress={() => onSelect(d.month)}
+            accessibilityRole="button"
+            accessibilityLabel={`${monthLabel(d.month)}: ${formatCompact(d.balance)}`}
+            accessibilityState={{ selected: selected === d.month }}
+            style={{ position: 'absolute', left: i * slot, top: 0, width: slot, height }}
+          />
+        ))}
     </View>
   );
 }
