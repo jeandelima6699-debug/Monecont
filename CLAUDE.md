@@ -1,0 +1,49 @@
+# Monecont — contexto para continuar o trabalho
+
+Leia também: @AGENTS.md (regras do Expo), @README.md (como rodar) e @PROJETO.md (visão completa do produto).
+
+## Quem é o usuário e como falar com ele
+- Dono do projeto: Jean. Fala português do Brasil; responda sempre em português.
+- Pediu que o Claude aja como **expert em mentalidade e sucesso**: tom de mentor, direto, prático, sem enrolação.
+- Ele analisa pelo resultado visual: mostre telas/prints quando mudar interface.
+
+## O que é o produto
+App de finanças pessoais que é um **consultor** com **design de jogo**, sem perder a seriedade.
+Três papéis: Registro (onde está o dinheiro), Projeção (próximos 12 meses), Consultor (o que fazer agora).
+Princípios decididos:
+- Números primeiro, jogo em volta. XP só por comportamento (lançar, revisar, pagar em dia, guardar), nunca por gastar.
+- Sem culpa: nada de streak que zera; "semanas organizadas".
+- "Pague-se primeiro": aporte das metas sai antes do "livre para gastar".
+- Reimportar extrato nunca duplica; lançamento manual é reconhecido quando aparece no extrato.
+- Cálculo financeiro é código determinístico e testado. IA (Fase 2) explica e sugere, nunca é a fonte do saldo.
+- Investimentos: só planejamento/educação (quanto, quando, qual classe). Recomendar produto específico exige registro CVM (Res. 19/2021).
+- Grátis de verdade no essencial; Pro (~R$ 14,90/mês) para consultor avançado, Open Finance, PDF ilimitado, investimentos.
+
+## Estado atual (Fase 1 concluída — novembro/2026)
+- Expo SDK 58, Expo Router, TypeScript, Zustand + AsyncStorage (dados só no aparelho), react-native-svg.
+- Visual escuro fixo (azul-noite, dourado = progresso/XP, menta = positivo, coral = alerta). Fontes Sora, Inter, JetBrains Mono. Tokens em `src/ui/theme.ts`.
+- Núcleo em `src/core` (TypeScript puro, sem React), 40 testes Vitest passando.
+- Telas prontas: boas-vindas, início, linha do tempo, lançar, metas, consultor, importar (OFX/CSV + colar texto), revisão, extrato, transação, contas a pagar, fixas, cartões, simulador "Posso comprar?", índice, ajustes.
+- Testado no navegador (fluxo completo, sem erros). **Ainda não testado em celular real** (lembretes por notificação só funcionam no celular).
+- Ícone e splash ainda são os padrões do Expo (placeholder).
+- Protótipo visual original: `prototipo/monecont.html`; prints do app: `prototipo/telas-app.png`.
+
+## Convenções do código
+- Dinheiro sempre em centavos inteiros; despesa negativa, receita positiva. Datas `YYYY-MM-DD`, meses `YYYY-MM`.
+- Parcelas de cartão contam pelo `InstallmentPlan` (mês de vencimento da fatura), nunca pela transação.
+- Categoria do grupo `movimentacao` (pagar fatura, aplicação, transferência) não conta como gasto.
+- Regras de negócio novas vão para `src/core` com teste. Telas só chamam o núcleo.
+- Antes de concluir: `npm test`, `npx tsc --noEmit`, `npx expo lint`.
+
+## Próximos passos (Fase 2), em ordem sugerida
+1. Testar em celular real (Expo Go) e ajustar o que aparecer.
+2. Leitura de PDF de extrato/fatura (modelos por banco + IA para layout desconhecido). Pedir ao Jean extratos reais (OFX/CSV/PDF) para calibrar.
+3. Chat com o consultor via API do Claude (precisa de backend para não expor chave).
+4. Conta Monecont com Supabase: login, backup e sincronização entre aparelhos.
+5. Open Finance via agregador (Pluggy/Belvo) — custo alto, fica no plano Pro.
+6. Finanças a dois, widget, lançamento por voz; depois Fase 3 (investimentos, Imposto de Renda).
+7. Identidade final: ícone, splash, nome definitivo.
+
+## Git
+- Branch de trabalho: `claude/personal-finance-gamified-app-2cgfcv` (é também a branch principal do repositório no GitHub).
+- Repositório: github.com/jeandelima6699-debug/monecont
