@@ -1,0 +1,54 @@
+-- Monecont: banco da conta (Supabase).
+-- Rodar uma vez no SQL Editor do projeto. Pode rodar de novo sem estragar nada.
+
+-- Os dados financeiros de cada pessoa, inteiros (mesmo conteúdo do backup do app).
+create table if not exists public.monecont_data (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  data jsonb not null,
+  app_version text,
+  updated_at timestamptz not null default now()
+);
+
+-- Cada pessoa só enxerga e altera a própria linha. Sem isso a chave pública do app abriria tudo.
+alter table public.monecont_data enable row level security;
+
+drop policy if exists "dono le" on public.monecont_data;
+create policy "dono le" on public.monecont_data
+  for select to authenticated using ((select auth.uid()) = user_id);
+
+drop policy if exists "dono cria" on public.monecont_data;
+create policy "dono cria" on public.monecont_data
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+
+drop policy if exists "dono altera" on public.monecont_data;
+create policy "dono altera" on public.monecont_data
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+drop policy if exists "dono apaga" on public.monecont_data;
+create policy "dono apaga" on public.monecont_data
+  for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- A hora da última gravação vem do servidor, não do relógio do aparelho.
+create or replace function public.monecont_touch() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+
+drop trigger if exists monecont_touch on public.monecont_data;
+create trigger monecont_touch before insert or update on public.monecont_data
+  for each row execute function public.monecont_touch();
+
+-- "Excluir minha conta" (LGPD): apaga o login e, em cascata, os dados.
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not authenticated';
+  end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

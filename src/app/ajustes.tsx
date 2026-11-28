@@ -4,7 +4,9 @@ import { Platform } from 'react-native';
 
 import { backupFileName, formatDateBR, moneyOverview, parseBackup, serializeBackup, today, type BackupSummary, type FinanceState } from '@/core';
 import { pickBackupText, saveBackupFile } from '@/lib/backupFile';
+import { useCloud } from '@/store/cloud';
 import { useFinance } from '@/store/useFinance';
+import { AccountCard } from '@/ui/accountCard';
 import { BankBadge } from '@/ui/bank';
 import { Button, Card, Field, ListRow, Money, Pill, Screen, SectionHeader, T } from '@/ui/components';
 import { C } from '@/ui/theme';
@@ -15,6 +17,7 @@ export default function Ajustes() {
   const s = useFinance();
   const [name, setName] = useState(s.profile.name);
   const [confirmReset, setConfirmReset] = useState(false);
+  const inCloud = useCloud((c) => c.status === 'signedIn');
   const money = moneyOverview(s as FinanceState);
   const [pendingRestore, setPendingRestore] = useState<{ state: FinanceState; summary: BackupSummary } | null>(null);
   const [backupMsg, setBackupMsg] = useState<{ text: string; error?: boolean } | null>(null);
@@ -47,6 +50,8 @@ export default function Ajustes() {
       <Card>
         <Field label="Seu nome" value={name} onChangeText={setName} onBlur={() => useFinance.setState((st) => ({ profile: { ...st.profile, name: name.trim() } }))} />
       </Card>
+
+      <AccountCard />
 
       <SectionHeader title="Seu plano" />
       <Card onPress={() => router.push('/planos')}>
@@ -105,7 +110,9 @@ export default function Ajustes() {
       <Card>
         <T variant="h3">Backup</T>
         <T variant="small">
-          Tudo fica salvo só neste aparelho{Platform.OS === 'web' ? ' (neste navegador)' : ''}. Faça um backup de vez em quando e use-o para levar seus dados para outro aparelho.
+          {inCloud
+            ? 'Seus dados já ficam salvos na sua conta. O backup é uma cópia extra num arquivo, que você guarda onde quiser.'
+            : `Tudo fica salvo só neste aparelho${Platform.OS === 'web' ? ' (neste navegador)' : ''}. Faça um backup de vez em quando e use-o para levar seus dados para outro aparelho.`}
         </T>
         {pendingRestore ? (
           <>
@@ -137,12 +144,12 @@ export default function Ajustes() {
         {backupMsg && <T variant="small" color={backupMsg.error ? C.coral : C.mint}>{backupMsg.text}</T>}
       </Card>
       <Card>
-        <T variant="small">
-          Nenhum dado é enviado para servidores nesta versão. Sincronização automática entre aparelhos chega com a conta Monecont.
-        </T>
+        {!inCloud && <T variant="small">Nenhum dado é enviado para servidores. Com a conta Monecont, tudo fica salvo e igual entre aparelhos.</T>}
         {confirmReset ? (
           <>
-            <T color={C.coral}>Apagar todos os dados e recomeçar? Não dá para desfazer. Se quiser guardar uma cópia, exporte o backup antes.</T>
+            <T color={C.coral}>
+              {`Apagar todos os dados${inCloud ? ' (deste aparelho e da sua conta)' : ''} e recomeçar? Não dá para desfazer. Se quiser guardar uma cópia, exporte o backup antes.`}
+            </T>
             <Button
               label="Sim, apagar tudo"
               variant="danger"
@@ -158,7 +165,7 @@ export default function Ajustes() {
           <Button label="Apagar tudo e recomeçar" variant="danger" onPress={() => setConfirmReset(true)} />
         )}
       </Card>
-      <T variant="small" style={{ textAlign: 'center' }}>Monecont · versão 0.1 (Fase 1)</T>
+      <T variant="small" style={{ textAlign: 'center' }}>Monecont · versão 0.2</T>
     </Screen>
   );
 }

@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import { listPayments, today } from '@/core';
 import { syncReminders } from '@/lib/notifications';
+import { useCloud } from '@/store/cloud';
 import { useFinance } from '@/store/useFinance';
 import type { IconName } from '@/ui/components';
 import { C, F } from '@/ui/theme';
@@ -37,7 +38,8 @@ export default function TabsLayout() {
     syncReminders(payments);
   }, [onboarded, paymentsKey]);
 
-  if (!onboarded) return <Redirect href="/onboarding" />;
+  const signedOut = useCloud((s) => s.status === 'signedOut');
+  if (signedOut || !onboarded) return <Redirect href="/onboarding" />;
 
   return (
     <Tabs

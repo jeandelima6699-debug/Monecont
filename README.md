@@ -39,7 +39,7 @@ O app começa com uma abertura que explica como funciona e um cadastro de 4 pass
 | Simulador | "Posso comprar?": à vista vs. 3x, 6x, 10x, 12x e o efeito em cada mês |
 | Jogo | XP por comportamento (nunca por gastar), níveis, ligas, missões semanais, conquistas, semanas organizadas |
 
-Os dados ficam salvos **no próprio aparelho** (AsyncStorage; no navegador, o armazenamento local do site). Nada é enviado para servidores nesta versão. Em **Ajustes → Backup** dá para exportar todos os dados num arquivo `.json` e restaurar em outro aparelho ou navegador.
+Com a **conta Monecont** (Supabase, ver `supabase/schema.sql` e as variáveis `EXPO_PUBLIC_SUPABASE_URL`/`EXPO_PUBLIC_SUPABASE_KEY`), os dados ficam na conta e sincronizam entre aparelhos. Sem essas variáveis, os dados ficam salvos **no próprio aparelho** (AsyncStorage; no navegador, o armazenamento local do site). Nada é enviado para servidores nesta versão. Em **Ajustes → Backup** dá para exportar todos os dados num arquivo `.json` e restaurar em outro aparelho ou navegador.
 
 ## Versão web (Vercel)
 
