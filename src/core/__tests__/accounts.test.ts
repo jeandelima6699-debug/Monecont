@@ -88,3 +88,27 @@ describe('consultor sem histórico', () => {
     expect(reserva?.body).not.toContain('R$ 0,00');
   });
 });
+
+describe('salário cadastrado à mão + extrato importado', () => {
+  it('o salário do extrato entra como pagamento do "Salário" fixo, sem sugerir uma segunda renda', async () => {
+    const { prepareImport } = await import('../import/pipeline');
+    const base = twoAccounts();
+    const salary = { ...recurrenceFromEntry({ description: 'Salário', amount: 450000, date: '2026-11-05', categoryId: 'salario', accountId: 'a' }), id: 'sal', paidMonths: [] };
+    const s = { ...base, recurrences: [salary] };
+    let n = 0;
+    const p = prepareImport(
+      s,
+      { format: 'pdf', kind: 'conta', warnings: [], transactions: [{ date: '2026-11-05', description: 'PAGTO SALARIO ACME LTDA', amount: 452000 }] },
+      { accountId: 'a' },
+      'extrato.pdf',
+      () => `n${++n}`,
+    );
+    expect(p.newTransactions[0].recurrenceId).toBe('sal');
+    expect(p.suggestions.filter((x) => x.kind === 'receita')).toHaveLength(0);
+  });
+
+  it('não confunde uma renda extra de valor bem diferente com o salário', () => {
+    const salary = { ...recurrenceFromEntry({ description: 'Salário', amount: 450000, date: '2026-11-05', categoryId: 'salario' }), id: 'sal', paidMonths: [] };
+    expect(matchRecurrence({ description: 'PIX FREELA', amount: 80000, categoryId: 'salario' }, [salary])).toBeUndefined();
+  });
+});

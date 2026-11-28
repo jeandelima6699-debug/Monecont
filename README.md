@@ -24,7 +24,7 @@ O app começa com uma abertura que explica como funciona e um cadastro de 4 pass
 | Área | O que faz |
 |---|---|
 | Boas-vindas | Abertura explicativa, objetivo, salário (vira receita fixa), várias contas e cartões com o banco de cada um. Restaura backup. Começa importando extrato ou do zero |
-| Importar extrato | Lê **OFX** e **CSV** (vários layouts de bancos, `;` ou `,`, débito/crédito separados, fatura de cartão). Categoriza, detecta contas fixas e parcelas (`07/10`), ignora o que já existe. Reimportar nunca duplica, e lançamentos feitos à mão são reconhecidos |
+| Importar extrato | Lê **OFX**, **CSV** e **PDF** (no site; PDF com senha pede a senha, que não fica salva) (vários layouts de bancos, `;` ou `,`, débito/crédito separados, fatura de cartão). Categoriza, detecta contas fixas e parcelas (`07/10`), ignora o que já existe. Reimportar nunca duplica, e lançamentos feitos à mão são reconhecidos |
 | Revisão | Confirma só o que o app teve dúvida. Ele aprende a categoria de cada estabelecimento |
 | Lançar | Valor, categoria sugerida, conta ou cartão, compra parcelada, "Repete todo mês" (salário, aluguel viram fixas) |
 | Contas e bancos | Cada conta e cartão tem banco (nome e cor, sem logo). O Início mostra o total e cada conta separada |
@@ -72,7 +72,7 @@ Regra de ouro: **cálculo financeiro é código determinístico e testado**. Qua
 
 ## Próximos passos (Fase 2)
 
-- Leitura de **PDF** de extratos e faturas (modelos por banco + IA para layouts desconhecidos)
+- **PDF no celular** (hoje só no site) e calibração com extratos reais por banco; IA para layouts desconhecidos
 - **Conta Monecont** com backend (Supabase) para sincronizar entre aparelhos e fazer backup
 - **Chat com o consultor** usando a API do Claude
 - **Open Finance** via agregador (Pluggy/Belvo)

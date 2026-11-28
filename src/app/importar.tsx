@@ -8,15 +8,19 @@ import {
   formatDateBR,
   ImportError,
   monthYearLabel,
+  parsePdfText,
   parseStatement,
   prepareImport,
+  today,
   type FinanceState,
+  type ParsedStatement,
   type ImportPreview,
   type ImportTarget,
 } from '@/core';
-import { readPickedFile } from '@/lib/readFile';
+import { extractPdfText, PDF_SUPPORTED, PdfPasswordError } from '@/lib/pdfText';
+import { isPdfAsset, readPickedBytes, readPickedFile } from '@/lib/readFile';
 import { newId, useFinance } from '@/store/useFinance';
-import { Button, Card, Check, Chips, IconBadge, ListRow, Money, Pill, Row, Screen, SectionHeader, T, type IconName } from '@/ui/components';
+import { Button, Card, Check, Chips, Field, IconBadge, ListRow, Money, Pill, Row, Screen, SectionHeader, T, type IconName } from '@/ui/components';
 import { C, F, S } from '@/ui/theme';
 
 export default function Importar() {
@@ -33,14 +37,16 @@ export default function Importar() {
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasted, setPasted] = useState('');
+  const [lockedPdf, setLockedPdf] = useState<{ data: ArrayBuffer; name: string; wrong: boolean } | null>(null);
+  const [pdfPassword, setPdfPassword] = useState('');
 
   const toTarget = (v: string): ImportTarget => (v.startsWith('card:') ? { cardId: v.slice(5) } : { accountId: v.slice(4) });
 
-  const process = (content: string, fileName: string) => {
+  const showParsed = (parse: () => ParsedStatement, fileName: string) => {
     setError('');
     setHint('');
     try {
-      const parsed = parseStatement(content, fileName);
+      const parsed = parse();
       const isCardTarget = target.startsWith('card:');
       if (parsed.kind === 'cartao' && !isCardTarget && s.cards.length) {
         setHint('Este arquivo parece uma fatura de cartão. Se for, escolha o cartão acima e importe de novo.');
@@ -50,8 +56,29 @@ export default function Importar() {
       setAccepted(new Set(p.suggestions.filter((x) => x.confidence >= 0.6).map((x) => x.matchKey)));
     } catch (e) {
       setPreview(null);
-      setError(e instanceof ImportError ? e.message : 'Não consegui ler este arquivo. Confira se é OFX ou CSV exportado pelo banco.');
+      setError(e instanceof ImportError ? e.message : 'Não consegui ler este arquivo. Confira se é OFX, CSV ou PDF exportado pelo banco.');
     }
+  };
+
+  const process = (content: string, fileName: string) => showParsed(() => parseStatement(content, fileName), fileName);
+
+  const openPdf = async (data: ArrayBuffer, name: string, password?: string) => {
+    setError('');
+    let text: string;
+    try {
+      // O pdf.js pode consumir o buffer; guardamos uma cópia para tentar de novo com senha.
+      text = await extractPdfText(data.slice(0), password);
+    } catch (e) {
+      if (e instanceof PdfPasswordError) {
+        setLockedPdf({ data, name, wrong: e.reason === 'errada' });
+        return;
+      }
+      setError(e instanceof Error && e.message ? `Não consegui abrir o PDF. ${e.message}` : 'Não consegui abrir o PDF.');
+      return;
+    }
+    setLockedPdf(null);
+    setPdfPassword('');
+    showParsed(() => parsePdfText(text, today()), name);
   };
 
   const pick = async () => {
@@ -60,6 +87,14 @@ export default function Importar() {
       const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
       if (res.canceled || !res.assets?.[0]) return;
       const asset = res.assets[0];
+      if (isPdfAsset(asset)) {
+        if (!PDF_SUPPORTED) {
+          setError('No celular, a leitura de PDF chega em breve. Por enquanto, importe o PDF pelo site (monecont.vercel.app) ou use OFX/CSV.');
+          return;
+        }
+        await openPdf(await readPickedBytes(asset), asset.name);
+        return;
+      }
       const content = await readPickedFile(asset);
       process(content, asset.name);
     } catch {
@@ -225,7 +260,7 @@ export default function Importar() {
   return (
     <Screen title="Importar extrato" back>
       <T variant="muted">
-        Exporte o extrato ou a fatura no app do seu banco em OFX (melhor) ou CSV. O app categoriza, encontra contas fixas e parcelas, e
+        Exporte o extrato ou a fatura no app do seu banco em OFX (melhor), CSV ou PDF. O app categoriza, encontra contas fixas e parcelas, e
         ignora o que já foi importado. Pode reimportar sempre que quiser.
       </T>
 
@@ -235,9 +270,42 @@ export default function Importar() {
       <Card style={{ alignItems: 'center', paddingVertical: S.xxl }}>
         <IconBadge icon="cloud-upload" color={C.gold} size={52} />
         <T variant="h3">Escolha o arquivo</T>
-        <T variant="small" style={{ textAlign: 'center' }}>Formatos aceitos: .ofx, .csv. PDF chega na próxima fase.</T>
+        <T variant="small" style={{ textAlign: 'center' }}>
+          {PDF_SUPPORTED ? 'Formatos aceitos: .ofx, .csv e .pdf' : 'Formatos aceitos: .ofx e .csv. PDF: pelo site, e em breve no celular.'}
+        </T>
         {busy ? <ActivityIndicator color={C.gold} /> : <Button label="Escolher arquivo" icon="document" onPress={pick} style={{ alignSelf: 'stretch', marginTop: S.sm }} />}
       </Card>
+
+      {lockedPdf && (
+        <Card variant="insight">
+          <T variant="bodyStrong">Este PDF tem senha</T>
+          <T variant="small">
+            Muitos bancos protegem o extrato com parte do CPF (normalmente os 3 a 5 primeiros números). A senha só abre o arquivo neste aparelho e não fica salva.
+          </T>
+          <Field label="Senha do PDF" value={pdfPassword} onChangeText={setPdfPassword} secureTextEntry autoCapitalize="none" />
+          {lockedPdf.wrong && <T variant="small" color={C.coral}>Senha incorreta. Tente de novo.</T>}
+          <Button
+            label="Abrir PDF"
+            disabled={!pdfPassword}
+            onPress={async () => {
+              setBusy(true);
+              try {
+                await openPdf(lockedPdf.data, lockedPdf.name, pdfPassword);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+          <Button
+            label="Cancelar"
+            variant="ghost"
+            onPress={() => {
+              setLockedPdf(null);
+              setPdfPassword('');
+            }}
+          />
+        </Card>
+      )}
 
       {error ? (
         <Card variant="alert">
@@ -265,7 +333,7 @@ export default function Importar() {
       <Card variant="inner">
         <T variant="bodyStrong">Como exportar</T>
         <T variant="small">
-          Na maioria dos bancos: Extrato → escolha o período → Exportar/Compartilhar → OFX ou CSV (Excel). Para fatura: Cartão → Fatura → Exportar.
+          Na maioria dos bancos: Extrato → escolha o período → Exportar/Compartilhar → OFX, CSV (Excel) ou PDF. Para fatura: Cartão → Fatura → Exportar ou baixar o PDF. PDF de foto ou digitalizado não dá para ler.
         </T>
       </Card>
     </Screen>

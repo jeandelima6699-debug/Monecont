@@ -12,7 +12,7 @@ export interface ParsedTransaction {
 }
 
 export interface ParsedStatement {
-  format: 'ofx' | 'csv';
+  format: 'ofx' | 'csv' | 'pdf';
   /** 'cartao' quando o arquivo é fatura de cartão. */
   kind: 'conta' | 'cartao';
   transactions: ParsedTransaction[];

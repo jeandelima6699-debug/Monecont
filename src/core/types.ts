@@ -162,7 +162,7 @@ export interface CategoryRule {
 export interface ImportRecord {
   id: ID;
   fileName: string;
-  format: 'ofx' | 'csv';
+  format: 'ofx' | 'csv' | 'pdf';
   importedAt: string;
   total: number;
   added: number;

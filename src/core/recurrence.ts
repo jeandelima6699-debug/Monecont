@@ -41,7 +41,7 @@ export function detectRecurrences(
 ): RecurrenceSuggestion[] {
   const known = new Set(existing.map((r) => r.matchKey));
   const usable = transactions.filter(
-    (t) => !t.installment && categoryById(categories, t.categoryId).group !== 'movimentacao',
+    (t) => !t.installment && !t.recurrenceId && categoryById(categories, t.categoryId).group !== 'movimentacao',
   );
   if (!usable.length) return [];
   const allMonths = [...new Set(usable.map((t) => monthOf(t.date)))].sort();
@@ -134,12 +134,22 @@ function mostCommon<T>(values: T[]): T {
   return best;
 }
 
-/** Liga uma transação à recorrência do mesmo estabelecimento. */
-export function matchRecurrence(t: Pick<Transaction, 'description' | 'amount'>, recurrences: Recurrence[]): Recurrence | undefined {
+/**
+ * Liga uma transação à recorrência do mesmo estabelecimento.
+ * Receitas também se ligam pela categoria e valor parecido (±25%): o "Salário" cadastrado à mão
+ * reconhece o "PAGTO SALARIO ACME LTDA" do extrato, sem virar uma segunda renda.
+ */
+export function matchRecurrence(
+  t: Pick<Transaction, 'description' | 'amount'> & { categoryId?: ID },
+  recurrences: Recurrence[],
+): Recurrence | undefined {
   const key = merchantKey(t.description);
-  return recurrences.find(
-    (r) => r.active && r.matchKey === key && Math.sign(r.amount) === Math.sign(t.amount),
-  );
+  const byKey = recurrences.find((r) => r.active && r.matchKey === key && Math.sign(r.amount) === Math.sign(t.amount));
+  if (byKey || t.amount <= 0 || !t.categoryId) return byKey;
+  const near = recurrences
+    .filter((r) => r.active && r.kind === 'receita' && r.categoryId === t.categoryId && Math.abs(t.amount - r.amount) <= r.amount * 0.25)
+    .sort((a, b) => Math.abs(t.amount - a.amount) - Math.abs(t.amount - b.amount));
+  return near[0];
 }
 
 /** Reajuste: último valor pago bem acima do valor cadastrado. */

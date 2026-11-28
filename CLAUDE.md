@@ -29,6 +29,7 @@ Princípios decididos:
 - Versão web no ar em **https://monecont.vercel.app** (Vercel, time "Raízes", projeto `monecont`; `vercel.json`, build `npx expo export -p web` → `dist`). Cada push na branch principal publica sozinho. Jean começou a usar no computador em 27/11/2026.
 - Ícone e splash ainda são os padrões do Expo (placeholder).
 - Etapa 1 de melhorias (27/11/2026): sem dados de exemplo na interface, abertura explicativa, salário no cadastro, várias contas e cartões com banco (`src/core/banks.ts`, `src/ui/bank.tsx`), "Seu dinheiro" e "Cartões" no Início, "Repete todo mês" em Lançar, tela de Planos (Pro "em breve").
+- PDF (27/11/2026): importar aceita PDF no site. `src/core/import/pdfText.ts` lê o texto (fatura, extrato com data por linha, extrato agrupado por dia com entradas/saídas); `src/lib/pdfText.web.ts` extrai com pdf.js servido de `public/pdfjs` (copiado no postinstall por `scripts/copy-pdfjs.mjs`, fora do git). PDF com senha pede a senha. No celular ainda não (precisa de servidor ou build nativo). Calibrado com o extrato real do Itaú do Jean (140 lançamentos, saldos diários conferidos; o arquivo não vai para o repositório, que é público). Falta calibrar com fatura em PDF e outros bancos.
 - Etapas aprovadas como projeto (ainda não feitas): 2) Conta Monecont com Supabase (login e-mail/senha + Google, sincronização, Termos e Privacidade); 3) agentes Pro: rendimento da reserva vs. CDI (API do Banco Central; lista de produtos com nome só após validação jurídica) e cartão ideal para milhas pelo custo de vida (cálculo determinístico, IA só explica); 4) cobrança do Pro. Decisões pendentes do Jean: conta obrigatória ou opcional, métodos de login, o que fica grátis nos agentes.
 - Protótipo visual original: `prototipo/monecont.html`; prints do app: `prototipo/telas-app.png`.
 
@@ -41,7 +42,7 @@ Princípios decididos:
 
 ## Próximos passos (Fase 2), em ordem sugerida
 1. Testar em celular real (Expo Go) e ajustar o que aparecer.
-2. Leitura de PDF de extrato/fatura (modelos por banco + IA para layout desconhecido). Pedir ao Jean extratos reais (OFX/CSV/PDF) para calibrar.
+2. PDF: já lê no site; falta calibrar com extratos reais do Jean, levar para o celular e IA para layout desconhecido.
 3. Chat com o consultor via API do Claude (precisa de backend para não expor chave).
 4. Conta Monecont com Supabase: login, backup e sincronização entre aparelhos.
 5. Open Finance via agregador (Pluggy/Belvo) — custo alto, fica no plano Pro.

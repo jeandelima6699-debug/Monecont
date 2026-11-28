@@ -23,7 +23,12 @@ export function detectInstallment(description: string): { number: number; total:
 }
 
 export function stripInstallment(description: string): string {
-  return description.replace(INSTALLMENT_RE, ' ').replace(/\s+/g, ' ').trim();
+  return description
+    .replace(INSTALLMENT_RE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\s*[-–—|:*]+$/, '')
+    .trim();
 }
 
 /** Prefixos que os bancos colocam antes do nome do estabelecimento. */
@@ -39,6 +44,13 @@ const NOISE_PREFIXES = [
   'DEBITO AUTOMATICO',
   'DEB AUTOMATICO',
   'DEB AUT',
+  'PAGAMENTO DE PIX QR CODE',
+  'PAGAMENTO DE PIX QR',
+  'PAGAMENTO DE PIX',
+  'PAGAMENTO PIX',
+  'PIX QR CODE',
+  'PIX QRCODE',
+  'PIX DEVOLVIDO',
   'PIX ENVIADO',
   'PIX RECEBIDO',
   'PIX TRANSF',
@@ -48,6 +60,7 @@ const NOISE_PREFIXES = [
   'PIX',
   'TED',
   'DOC',
+  'SAQUE',
   'PAG BOLETO',
   'PAGAMENTO BOLETO',
   'PAGTO',

@@ -61,3 +61,13 @@ function decodeUtf8(b: Uint8Array): string | null {
   flush();
   return out;
 }
+
+/** Lê o arquivo escolhido como bytes (para PDF). */
+export async function readPickedBytes(asset: DocumentPickerAsset): Promise<ArrayBuffer> {
+  if (Platform.OS === 'web') return asset.file ? asset.file.arrayBuffer() : (await fetch(asset.uri)).arrayBuffer();
+  return new File(asset.uri).arrayBuffer();
+}
+
+export function isPdfAsset(asset: Pick<DocumentPickerAsset, 'name' | 'mimeType'>): boolean {
+  return asset.mimeType === 'application/pdf' || asset.name.toLowerCase().endsWith('.pdf');
+}
