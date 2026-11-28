@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import {
   applyImport as applyImportCore,
+  bestRecurrenceFor,
   createPlanForPurchase,
   dateInMonth,
   emptyState,
@@ -13,6 +14,7 @@ import {
   merchantKey,
   missionKey,
   newAchievements,
+  reconcileRecurrences,
   recurrenceFromEntry,
   today,
   weekKey,
@@ -157,7 +159,7 @@ export const useFinance = create<FinanceStore>()(
           };
         }),
 
-      restoreBackup: (state) => set(() => ({ ...state, celebrations: [] })),
+      restoreBackup: (state) => set(() => ({ ...reconcileRecurrences(state).state, celebrations: [] })),
       resetAll: () => set(() => ({ ...emptyState(today()), celebrations: [] })),
       setObjective: (objective) => set((s) => ({ profile: { ...s.profile, objective } })),
 
@@ -178,11 +180,7 @@ export const useFinance = create<FinanceStore>()(
           }
           const id = newId();
           const owner = t.cardId ? `card:${t.cardId}` : `acc:${t.accountId ?? ''}`;
-          const matched = matchRecurrence(t, s.recurrences);
-          const created: Recurrence | undefined =
-            !matched && t.repeatMonthly ? { ...recurrenceFromEntry(t), id: newId(), paidMonths: [] } : undefined;
-          const rec = matched ?? created;
-          const tx: Transaction = {
+          const draft: Transaction = {
             id,
             date: t.date,
             description: t.description,
@@ -192,8 +190,14 @@ export const useFinance = create<FinanceStore>()(
             cardId: t.cardId,
             source: 'manual',
             fingerprint: fingerprintManual(owner, id),
-            recurrenceId: rec?.id,
           };
+          // A fixa já paga no mês (pelo extrato ou pelo "Paguei") não recebe um segundo pagamento por semelhança.
+          const taken = new Set(s.transactions.filter((x) => x.recurrenceId).map((x) => `${x.recurrenceId}|${x.date.slice(0, 7)}`));
+          const matched = bestRecurrenceFor(draft, s.recurrences, s.categories, taken) ?? matchRecurrence(t, s.recurrences);
+          const created: Recurrence | undefined =
+            !matched && t.repeatMonthly ? { ...recurrenceFromEntry(t), id: newId(), paidMonths: [] } : undefined;
+          const rec = matched ?? created;
+          const tx: Transaction = { ...draft, recurrenceId: rec?.id };
           return {
             transactions: [tx, ...s.transactions].sort((a, b) => b.date.localeCompare(a.date)),
             recurrences: created ? [...s.recurrences, created] : s.recurrences,
@@ -277,18 +281,15 @@ export const useFinance = create<FinanceStore>()(
         set((s) => {
           const matchKey = r.matchKey ?? merchantKey(r.name);
           if (r.id) {
-            return { recurrences: s.recurrences.map((x) => (x.id === r.id ? { ...x, ...r, matchKey, id: x.id } : x)) };
+            const edited = s.recurrences.map((x) => (x.id === r.id ? { ...x, ...r, matchKey, id: x.id } : x));
+            const { state } = reconcileRecurrences({ ...s, recurrences: edited });
+            return { recurrences: state.recurrences, transactions: state.transactions };
           }
           const rec: Recurrence = { ...r, id: newId(), matchKey, active: r.active ?? true, paidMonths: [] };
-          // Liga transações existentes do mesmo estabelecimento.
-          return {
-            recurrences: [...s.recurrences, rec],
-            transactions: s.transactions.map((t) =>
-              !t.recurrenceId && !t.installment && merchantKey(t.description) === matchKey && Math.sign(t.amount) === Math.sign(rec.amount)
-                ? { ...t, recurrenceId: rec.id }
-                : t,
-            ),
-          };
+          // Reconhece no extrato já importado os pagamentos desta fixa (pelo nome ou por valor e dia)
+          // e junta com uma fixa igual que o extrato já tinha encontrado.
+          const { state } = reconcileRecurrences({ ...s, recurrences: [...s.recurrences, rec] });
+          return { recurrences: state.recurrences, transactions: state.transactions };
         }),
       deleteRecurrence: (id) =>
         set((s) => ({
@@ -370,7 +371,7 @@ export const useFinance = create<FinanceStore>()(
 
       applyImport: (preview, accepted) =>
         set((s) => {
-          const next = applyImportCore(s, preview, accepted, newId);
+          const next = reconcileRecurrences(applyImportCore(s, preview, accepted, newId)).state;
           return { ...next, progress: progressFor(s, XP.import) };
         }),
 
@@ -405,7 +406,13 @@ export const useFinance = create<FinanceStore>()(
     }),
     {
       name: 'monecont-v1',
-      version: 1,
+      // v2: arruma fixas cadastradas à mão que duplicavam com o extrato importado.
+      version: 2,
+      migrate: (persisted, version) => {
+        const data = persisted as FinanceState;
+        if (version < 2 && data?.recurrences && data?.transactions) return reconcileRecurrences(data).state;
+        return data;
+      },
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => {
         // Só os dados; ações e estado de interface ficam fora.

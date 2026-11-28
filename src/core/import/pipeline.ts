@@ -1,6 +1,7 @@
 import { categorize } from '../categories';
 import { invoiceDueMonth, planFromImportedInstallment } from '../cards';
 import { matchRecurrence, detectRecurrences, type RecurrenceSuggestion } from '../recurrence';
+import { bestRecurrenceFor, sameBill } from '../reconcile';
 import { detectInstallment, merchantKey, stripInstallment } from '../text';
 import type { FinanceState, ID, ImportRecord, InstallmentPlan, MonthKey, Recurrence, Transaction } from '../types';
 import { findManualMatch, fingerprintAll } from './dedup';
@@ -53,6 +54,8 @@ export function prepareImport(
 
   const newTransactions: Transaction[] = [];
   const newPlans: InstallmentPlan[] = [];
+  // Fixa que já tem pagamento no mês não recebe outro por semelhança de valor e dia.
+  const taken = new Set(state.transactions.filter((t) => t.recurrenceId).map((t) => `${t.recurrenceId}|${t.date.slice(0, 7)}`));
   let duplicates = 0;
   let matchedManual = 0;
 
@@ -108,8 +111,16 @@ export function prepareImport(
       if (!state.plans.includes(plan) && !newPlans.includes(plan)) newPlans.push(plan);
       tx.installment = { planId: plan.id, number: inst.number, total: inst.total };
     } else {
-      const rec = matchRecurrence(tx, state.recurrences);
-      if (rec) tx.recurrenceId = rec.id;
+      // Pelo nome do estabelecimento ou, para fixa cadastrada à mão, pelo valor e dia parecidos.
+      const rec = bestRecurrenceFor(tx, state.recurrences, state.categories, taken) ?? matchRecurrence(tx, state.recurrences);
+      if (rec) {
+        tx.recurrenceId = rec.id;
+        taken.add(`${rec.id}|${tx.date.slice(0, 7)}`);
+        if ((tx.categoryId === 'outros' || tx.categoryId === 'renda_extra') && tx.categoryId !== rec.categoryId) {
+          tx.categoryId = rec.categoryId;
+          tx.needsReview = undefined;
+        }
+      }
     }
     newTransactions.push(tx);
   });
@@ -118,7 +129,10 @@ export function prepareImport(
     [...state.transactions, ...newTransactions],
     state.categories,
     state.recurrences,
-  ).filter((s) => s.transactionIds.some((id) => newTransactions.some((t) => t.id === id)));
+  )
+    .filter((s) => s.transactionIds.some((id) => newTransactions.some((t) => t.id === id)))
+    // Não sugere de novo uma fixa que a pessoa já cadastrou com outro nome.
+    .filter((s) => !state.recurrences.some((r) => sameBill(r, { ...r, ...s, id: '', active: true, paidMonths: [], reminderDaysBefore: 0, cardId: target.cardId })));
 
   const record: ImportRecord = {
     id: importId,

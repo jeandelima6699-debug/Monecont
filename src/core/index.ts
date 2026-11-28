@@ -6,6 +6,7 @@ export * from './categories';
 export * from './cards';
 export * from './budget';
 export * from './recurrence';
+export * from './reconcile';
 export * from './agenda';
 export * from './goals';
 export * from './gamification';
