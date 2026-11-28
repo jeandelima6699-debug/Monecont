@@ -152,3 +152,31 @@ export function priceIncrease(r: Recurrence, transactions: Transaction[]): { fro
   if (last <= prev * 1.03) return null;
   return { from: prev, to: last, pct: (last - prev) / prev };
 }
+
+/**
+ * Transforma um lançamento em despesa/receita fixa ("repete todo mês").
+ * O dia do mês vem da data do lançamento; o sinal do valor define se é receita ou despesa.
+ */
+export function recurrenceFromEntry(e: {
+  description: string;
+  amount: Cents;
+  date: string;
+  categoryId: ID;
+  accountId?: ID;
+  cardId?: ID;
+}): Omit<Recurrence, 'id' | 'paidMonths'> {
+  const kind = e.amount >= 0 ? 'receita' : 'despesa';
+  return {
+    name: e.description.trim(),
+    kind,
+    amount: e.amount,
+    dayOfMonth: dayOf(e.date),
+    categoryId: e.categoryId,
+    matchKey: merchantKey(e.description),
+    variable: false,
+    active: true,
+    accountId: e.cardId ? undefined : e.accountId,
+    cardId: e.cardId,
+    reminderDaysBefore: kind === 'despesa' ? 2 : 0,
+  };
+}

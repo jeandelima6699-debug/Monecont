@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+
+import { generateInsights } from '../advisor';
+import { accountBalance } from '../budget';
+import { bankById, guessBank, initialBalanceFor, moneyOverview } from '../banks';
+import { matchRecurrence, recurrenceFromEntry } from '../recurrence';
+import { emptyState } from '../state';
+import type { FinanceState, Transaction } from '../types';
+
+const TODAY = '2026-11-27';
+
+const tx = (id: string, accountId: string, amount: number): Transaction => ({
+  id,
+  date: TODAY,
+  description: 'X',
+  amount,
+  categoryId: 'outros',
+  accountId,
+  source: 'manual',
+  fingerprint: id,
+});
+
+function twoAccounts(): FinanceState {
+  return {
+    ...emptyState(TODAY),
+    accounts: [
+      { id: 'a', name: 'Conta Itaú', kind: 'corrente', initialBalance: 100000 },
+      { id: 'b', name: 'Reserva', kind: 'poupanca', initialBalance: 500000, bank: 'nubank' },
+    ],
+    transactions: [tx('t1', 'a', -30000), tx('t2', 'b', 20000)],
+  };
+}
+
+describe('bancos', () => {
+  it('reconhece o banco pelo nome da conta ou cartão', () => {
+    expect(guessBank('Nubank')?.id).toBe('nubank');
+    expect(guessBank('Itaú Personnalité')?.id).toBe('itau');
+    expect(guessBank('Cartão BB')?.id).toBe('bb');
+    expect(guessBank('Mercado Pago')?.id).toBe('mercadopago');
+    expect(guessBank('Internet')).toBeUndefined();
+    expect(guessBank('Carteira')).toBeUndefined();
+  });
+
+  it('busca banco pelo id', () => {
+    expect(bankById('caixa')?.name).toBe('Caixa');
+    expect(bankById(undefined)).toBeUndefined();
+  });
+});
+
+describe('seu dinheiro', () => {
+  it('soma o saldo de todas as contas e lista cada uma com o banco', () => {
+    const o = moneyOverview(twoAccounts());
+    expect(o.total).toBe(100000 - 30000 + 500000 + 20000);
+    expect(o.lines.map((l) => l.account.id)).toEqual(['b', 'a']); // maior saldo primeiro
+    expect(o.lines[0].bank?.id).toBe('nubank'); // banco escolhido
+    expect(o.lines[1].bank?.id).toBe('itau'); // banco deduzido do nome
+  });
+
+  it('corrige o saldo de hoje sem mexer nos lançamentos', () => {
+    const s = twoAccounts();
+    const initial = initialBalanceFor(s, 'a', 250000);
+    const fixed = { ...s, accounts: s.accounts.map((a) => (a.id === 'a' ? { ...a, initialBalance: initial } : a)) };
+    expect(accountBalance(fixed, 'a')).toBe(250000);
+    expect(fixed.transactions).toHaveLength(2);
+  });
+});
+
+describe('repete todo mês', () => {
+  it('transforma o salário lançado em receita fixa no mesmo dia', () => {
+    const r = recurrenceFromEntry({ description: 'Salário ACME', amount: 540000, date: '2026-11-05', categoryId: 'salario', accountId: 'a' });
+    expect(r).toMatchObject({ kind: 'receita', amount: 540000, dayOfMonth: 5, accountId: 'a', active: true, variable: false });
+    // O salário do mês que vem é reconhecido pela mesma recorrência.
+    const rec = { ...r, id: 'r1', paidMonths: [] };
+    expect(matchRecurrence({ description: 'SALARIO ACME', amount: 541000 }, [rec])?.id).toBe('r1');
+  });
+
+  it('despesa no cartão fica ligada ao cartão, não à conta', () => {
+    const r = recurrenceFromEntry({ description: 'Netflix', amount: -5590, date: '2026-11-12', categoryId: 'assinaturas', accountId: 'a', cardId: 'c' });
+    expect(r).toMatchObject({ kind: 'despesa', cardId: 'c', accountId: undefined, dayOfMonth: 12, reminderDaysBefore: 2 });
+  });
+});
+
+describe('consultor sem histórico', () => {
+  it('não fala em reserva ideal de R$ 0,00 quando ainda não conhece os gastos', () => {
+    const s = { ...emptyState(TODAY), profile: { ...emptyState(TODAY).profile, objective: 'reserva' as const, onboarded: true } };
+    const reserva = generateInsights(s, TODAY).find((i) => i.id === 'criar-reserva');
+    expect(reserva).toBeDefined();
+    expect(reserva?.body).not.toContain('R$ 0,00');
+  });
+});

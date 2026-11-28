@@ -124,15 +124,22 @@ export function T({
   color,
   style,
   numberOfLines,
+  onPress,
 }: {
   children: ReactNode;
   variant?: Variant;
   color?: string;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
+  /** Texto que funciona como link dentro de uma frase. */
+  onPress?: () => void;
 }) {
   return (
-    <Text numberOfLines={numberOfLines} style={[text[variant], color ? { color } : null, style]}>
+    <Text
+      numberOfLines={numberOfLines}
+      onPress={onPress}
+      accessibilityRole={onPress ? 'link' : undefined}
+      style={[text[variant], color ? { color } : null, style]}>
       {children}
     </Text>
   );
@@ -251,6 +258,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
 
 export function ListRow({
   icon,
+  leading,
   iconColor = C.blue,
   title,
   subtitle,
@@ -259,6 +267,8 @@ export function ListRow({
   last,
 }: {
   icon?: IconName;
+  /** Elemento à esquerda no lugar do ícone (ex.: selo do banco). */
+  leading?: ReactNode;
   iconColor?: string;
   title: ReactNode;
   subtitle?: ReactNode;
@@ -268,7 +278,7 @@ export function ListRow({
 }) {
   const inner = (
     <View style={[styles.listRow, !last && styles.listRowBorder]}>
-      {icon ? <IconBadge icon={icon} color={iconColor} size={30} /> : null}
+      {leading ?? (icon ? <IconBadge icon={icon} color={iconColor} size={30} /> : null)}
       <View style={{ flex: 1, minWidth: 0 }}>
         {typeof title === 'string' ? <T variant="bodyStrong" numberOfLines={1}>{title}</T> : title}
         {subtitle ? (typeof subtitle === 'string' ? <T variant="small" numberOfLines={1}>{subtitle}</T> : subtitle) : null}
@@ -339,7 +349,7 @@ export function MoneyField({
             const v = parseMoney(t, ',');
             onChange(v === null ? 0 : Math.abs(v));
           }}
-          style={[{ flex: 1, color: C.text, fontFamily: F.monoBold, fontSize: big ? 26 : 16, padding: 0 }, WEB_NO_OUTLINE]}
+          style={[{ flex: 1, minWidth: 0, color: C.text, fontFamily: F.monoBold, fontSize: big ? 26 : 16, padding: 0 }, WEB_NO_OUTLINE]}
         />
       </View>
     </View>

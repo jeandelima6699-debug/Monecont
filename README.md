@@ -17,16 +17,18 @@ npm run typecheck  # checagem de tipos
 npx expo lint      # lint
 ```
 
-Na primeira tela, **"Explorar com dados de exemplo"** carrega 3 meses de dados fictícios para conhecer o app sem cadastrar nada.
+O app começa com uma abertura que explica como funciona e um cadastro de 4 passos (objetivo, renda, contas e cartões, como começar). Não há mais dados de exemplo na interface; `demoState` continua no núcleo só para os testes.
 
 ## O que já funciona (Fase 1)
 
 | Área | O que faz |
 |---|---|
-| Boas-vindas | Objetivo financeiro, conta principal e cartão. Começa importando extrato ou do zero |
+| Boas-vindas | Abertura explicativa, objetivo, salário (vira receita fixa), várias contas e cartões com o banco de cada um. Restaura backup. Começa importando extrato ou do zero |
 | Importar extrato | Lê **OFX** e **CSV** (vários layouts de bancos, `;` ou `,`, débito/crédito separados, fatura de cartão). Categoriza, detecta contas fixas e parcelas (`07/10`), ignora o que já existe. Reimportar nunca duplica, e lançamentos feitos à mão são reconhecidos |
 | Revisão | Confirma só o que o app teve dúvida. Ele aprende a categoria de cada estabelecimento |
-| Lançar | Valor, categoria sugerida, conta ou cartão, compra parcelada |
+| Lançar | Valor, categoria sugerida, conta ou cartão, compra parcelada, "Repete todo mês" (salário, aluguel viram fixas) |
+| Contas e bancos | Cada conta e cartão tem banco (nome e cor, sem logo). O Início mostra o total e cada conta separada |
+| Planos | Grátis e Pro (em breve), com o que cada um inclui |
 | Início | Índice Monecont (0–1000), "livre para gastar" no mês, conselho do dia, próximas contas, missão |
 | Linha do tempo | 12 meses projetados (renda − fixas − parcelas − contas − metas − variável), alerta de mês negativo, folgas quando parcelamentos acabam, cenários de corte |
 | Cartões | Fatura acumulando, faturas futuras, limite comprometido, parcelamentos, melhor dia de compra |

@@ -2,7 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { bankById, guessBank } from '@/core';
 import { useFinance } from '@/store/useFinance';
+import { BankPicker } from '@/ui/bank';
 import { Button, Card, Field, MoneyField, Row, Screen, T } from '@/ui/components';
 import { C } from '@/ui/theme';
 
@@ -12,6 +14,7 @@ export default function CartaoForm() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const s = useFinance();
   const card = id ? s.cards.find((c) => c.id === id) : undefined;
+  const [bank, setBank] = useState(card?.bank ?? (card ? guessBank(card.name)?.id : undefined));
   const [name, setName] = useState(card?.name ?? '');
   const [limit, setLimit] = useState(card?.limit ?? 0);
   const [closing, setClosing] = useState(String(card?.closingDay ?? ''));
@@ -21,12 +24,22 @@ export default function CartaoForm() {
 
   const closingN = Number(closing);
   const dueN = Number(due);
-  const valid = name.trim() && closingN >= 1 && closingN <= 31 && dueN >= 1 && dueN <= 31;
+  const finalName = name.trim() || (bank && bank !== 'outro' ? bankById(bank)?.name : '') || '';
+  const valid = finalName && closingN >= 1 && closingN <= 31 && dueN >= 1 && dueN <= 31;
 
   return (
     <Screen title={card ? 'Editar cartão' : 'Novo cartão'} back>
       <Card>
-        <Field label="Nome" value={name} onChangeText={setName} placeholder="Ex.: Nubank" />
+        <T variant="label">Banco do cartão</T>
+        <BankPicker
+          value={bank}
+          onChange={(b) => {
+            setBank(b);
+            const c = bankById(b)?.color;
+            if (c && b !== 'outro') setColor(c);
+          }}
+        />
+        <Field label="Nome (opcional)" value={name} onChangeText={setName} placeholder={bank && bank !== 'outro' ? bankById(bank)?.name : 'Ex.: Nubank Ultravioleta'} />
         <MoneyField label="Limite total" value={limit} onChange={setLimit} />
         <Row>
           <View style={{ flex: 1 }}>
@@ -38,7 +51,7 @@ export default function CartaoForm() {
         </Row>
         <T variant="label">Cor</T>
         <Row>
-          {COLORS.map((c) => (
+          {[...(COLORS.includes(color) ? [] : [color]), ...COLORS].map((c) => (
             <Pressable
               key={c}
               onPress={() => setColor(c)}
@@ -52,7 +65,7 @@ export default function CartaoForm() {
         label="Salvar"
         disabled={!valid}
         onPress={() => {
-          s.upsertCard({ id: card?.id, name: name.trim(), limit, closingDay: closingN, dueDay: dueN, color });
+          s.upsertCard({ id: card?.id, name: finalName, limit, closingDay: closingN, dueDay: dueN, color, bank });
           router.back();
         }}
       />

@@ -189,11 +189,15 @@ export function generateInsights(state: FinanceState, todayISO: ISODate): Insigh
   // 9. Reserva de emergência
   const rm = reserveMonths(state, month);
   if (!state.goals.some((g) => g.kind === 'reserva') && objective !== 'sair_dividas') {
+    const target = emergencyTarget(state, month);
     out.push({
       id: 'criar-reserva',
       severity: 'media',
-      title: 'Você ainda não tem reserva de emergência',
-      body: `Pelo seu custo de vida, o ideal é ${formatBRL(emergencyTarget(state, month))} (6 meses). Comece com qualquer valor: o hábito vale mais que a quantia.`,
+      title: 'Monte sua reserva de emergência',
+      body:
+        target > 0
+          ? `Pelo seu custo de vida, o ideal é ${formatBRL(target)} (6 meses). Comece com qualquer valor: o hábito vale mais que a quantia.`
+          : 'O ideal é ter 6 meses do seu custo de vida guardados. Assim que o app conhecer seus gastos, ele calcula o valor. Comece com qualquer quantia: o hábito vale mais.',
       action: { label: 'Criar reserva', route: '/metas' },
     });
   } else if (rm >= 1 && rm < 6) {

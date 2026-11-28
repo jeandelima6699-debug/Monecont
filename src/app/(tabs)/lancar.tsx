@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { addDays, categorize, formatBRL, invoiceDueMonth, monthYearLabel, splitInstallments, type ID } from '@/core';
+import { addDays, categorize, dayOf, formatBRL, invoiceDueMonth, matchRecurrence, monthYearLabel, splitInstallments, type ID } from '@/core';
 import { useToday } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
 import { Button, Card, Chips, Field, IconBadge, MoneyField, Row, Screen, T, type IconName } from '@/ui/components';
@@ -22,6 +22,7 @@ export default function Lancar() {
   const [otherDate, setOtherDate] = useState(todayISO.split('-').reverse().join('/'));
   const [source, setSource] = useState<string>(s.accounts[0] ? `acc:${s.accounts[0].id}` : s.cards[0] ? `card:${s.cards[0].id}` : '');
   const [installments, setInstallments] = useState(1);
+  const [repeat, setRepeat] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [formKey, setFormKey] = useState(0);
 
@@ -39,13 +40,18 @@ export default function Lancar() {
   ];
 
   const canSave = amount > 0 && !!effectiveCategory && !!date;
+  const parcelado = isCard && kind === 'despesa' && installments > 1;
+  const signed = kind === 'despesa' ? -amount : amount;
+  const existingFixed = description.trim().length > 2 ? matchRecurrence({ description, amount: signed || (kind === 'despesa' ? -1 : 1) }, s.recurrences) : undefined;
 
   const save = () => {
     if (!canSave || !date || !effectiveCategory) return;
+    const repeating = repeat && !parcelado;
     s.addTransaction({
       date,
       description: description.trim() || s.categories.find((c) => c.id === effectiveCategory)?.name || 'Lançamento',
-      amount: kind === 'despesa' ? -amount : amount,
+      amount: signed,
+      repeatMonthly: repeating,
       categoryId: effectiveCategory,
       accountId: isCard ? undefined : source.slice(4),
       cardId: isCard ? source.slice(5) : undefined,
@@ -54,13 +60,16 @@ export default function Lancar() {
     setSavedMsg(
       installments > 1 && isCard
         ? `Parcelado em ${installments}x de ${formatBRL(splitInstallments(amount, installments)[1])}. Já está na sua linha do tempo.`
-        : `${kind === 'despesa' ? 'Despesa' : 'Receita'} de ${formatBRL(amount)} lançada.`,
+        : repeating && !existingFixed
+          ? `${kind === 'despesa' ? 'Despesa fixa' : 'Receita fixa'} de ${formatBRL(amount)} criada: entra todo dia ${dayOf(date)} na sua linha do tempo.`
+          : `${kind === 'despesa' ? 'Despesa' : 'Receita'} de ${formatBRL(amount)} lançada.`,
     );
     setAmount(0);
     setDescription('');
     setCategoryId(undefined);
     setTouchedCategory(false);
     setInstallments(1);
+    setRepeat(false);
     setFormKey((k) => k + 1);
   };
 
@@ -85,6 +94,8 @@ export default function Lancar() {
           value={kind}
           onChange={(k) => {
             setKind(k);
+            setRepeat(false);
+            if (k === 'receita' && source.startsWith('card:') && s.accounts[0]) setSource(`acc:${s.accounts[0].id}`);
             setCategoryId(undefined);
             setTouchedCategory(false);
           }}
@@ -130,6 +141,36 @@ export default function Lancar() {
                 {installments > 1 && amount > 0 ? `${installments}x de ${formatBRL(splitInstallments(amount, installments)[1])}, ` : ''}
                 primeira parcela na fatura de {monthYearLabel(invoiceDueMonth(card, date))}.
               </T>
+            )}
+          </>
+        )}
+
+        {!parcelado && (
+          <>
+            <T variant="label">Frequência</T>
+            {existingFixed ? (
+              <T variant="small" color={C.mint}>
+                Já é {existingFixed.kind === 'receita' ? 'receita' : 'despesa'} fixa (“{existingFixed.name}”, todo dia {existingFixed.dayOfMonth}). Este lançamento entra como o pagamento do mês.
+              </T>
+            ) : (
+              <>
+                <Chips
+                  options={[
+                    { value: 'uma', label: 'Só desta vez' },
+                    { value: 'mensal', label: 'Repete todo mês', icon: 'repeat' },
+                  ]}
+                  value={repeat ? 'mensal' : 'uma'}
+                  onChange={(v) => setRepeat(v === 'mensal')}
+                />
+                {repeat && date && (
+                  <T variant="small">
+                    {kind === 'receita'
+                      ? `Vira receita fixa: o app conta com ela todo dia ${dayOf(date)} na linha do tempo e no “livre para gastar”.`
+                      : `Vira despesa fixa: entra todo dia ${dayOf(date)} nas contas a pagar, com lembrete.`}{' '}
+                    Dá para mudar em Fixas.
+                  </T>
+                )}
+              </>
             )}
           </>
         )}

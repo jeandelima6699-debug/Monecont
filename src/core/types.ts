@@ -30,6 +30,8 @@ export interface Account {
   name: string;
   kind: AccountKind;
   initialBalance: Cents;
+  /** Banco ou carteira (id de `BANKS`). */
+  bank?: string;
 }
 
 export interface Card {
@@ -41,6 +43,8 @@ export interface Card {
   /** Dia de vencimento da fatura. */
   dueDay: number;
   color: string;
+  /** Banco emissor (id de `BANKS`). */
+  bank?: string;
   /** Faturas marcadas como pagas (mês de vencimento). */
   paidInvoices: MonthKey[];
 }

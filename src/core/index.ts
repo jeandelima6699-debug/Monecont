@@ -12,6 +12,7 @@ export * from './gamification';
 export * from './advisor';
 export * from './state';
 export * from './backup';
+export * from './banks';
 export * from './import/parsers';
 export * from './import/dedup';
 export * from './import/pipeline';

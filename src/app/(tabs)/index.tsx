@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
-import { formatBRL, formatDateBR, monthLabel, weeklyMissions } from '@/core';
+import { bankById, committedLimit, dateInMonth, formatBRL, formatDateBR, guessBank, invoiceFor, moneyOverview, monthLabel, weeklyMissions, type FinanceState } from '@/core';
 import { useOverview } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
+import { BankBadge } from '@/ui/bank';
 import { ScoreRing } from '@/ui/charts';
 import { Bar, Card, Money, Pill, Row, Screen, SectionHeader, Spread, T, ListRow } from '@/ui/components';
 import { C, S } from '@/ui/theme';
@@ -22,6 +23,13 @@ export default function Home() {
   const mission = missions.find((m) => !m.done) ?? missions[0];
   const review = s.transactions.filter((t) => t.needsReview).length;
   const st = o.status;
+  const state = s as FinanceState;
+  const money = moneyOverview(state);
+  const cardRows = s.cards.map((card) => {
+    const lim = committedLimit(state, card, o.todayISO);
+    const inv = invoiceFor(state, card, lim.accumulatingMonth);
+    return { card, total: Math.abs(inv.total), due: dateInMonth(lim.accumulatingMonth, card.dueDay), ratio: lim.ratio };
+  });
 
   return (
     <Screen>
@@ -38,15 +46,37 @@ export default function Home() {
         </Row>
       </Spread>
 
-      <Card onPress={() => router.push('/indice')}>
-        <Row gap={S.lg}>
-          <ScoreRing score={o.score.total} />
-          <View style={{ flex: 1, gap: 4 }}>
-            <T variant="small">Índice Monecont</T>
-            <T variant="bodyStrong">{scoreLabel(o.score.total)}</T>
-            <T variant="small">Toque para ver o que compõe sua nota.</T>
+
+      <Card>
+        <Spread>
+          <T variant="small">{money.lines.length > 1 ? `Seu dinheiro em ${money.lines.length} contas` : 'Seu dinheiro hoje'}</T>
+          <Pressable onPress={() => router.push('/conta-bancaria')} hitSlop={8} accessibilityRole="button">
+            <T variant="small" color={C.gold}>+ conta</T>
+          </Pressable>
+        </Spread>
+        <Money value={money.total} big color={money.total < 0 ? C.coral : C.text} />
+        {money.lines.length > 1 ? (
+          <View>
+            {money.lines.map((l, i) => (
+              <ListRow
+                key={l.account.id}
+                last={i === money.lines.length - 1}
+                leading={<BankBadge bank={l.bank} size={30} />}
+                title={l.account.name}
+                subtitle={l.bank && l.bank.name !== l.account.name ? l.bank.name : undefined}
+                right={<Money value={l.balance} color={l.balance < 0 ? C.coral : C.text} />}
+                onPress={() => router.push({ pathname: '/conta-bancaria', params: { id: l.account.id } })}
+              />
+            ))}
           </View>
-        </Row>
+        ) : money.lines[0] ? (
+          <Pressable onPress={() => router.push({ pathname: '/conta-bancaria', params: { id: money.lines[0].account.id } })}>
+            <Row gap={S.sm}>
+              <BankBadge bank={money.lines[0].bank} size={22} />
+              <T variant="small">{money.lines[0].account.name}</T>
+            </Row>
+          </Pressable>
+        ) : null}
       </Card>
 
       <Card>
@@ -60,6 +90,39 @@ export default function Home() {
         <T variant="small" color={C.faint}>
           Renda {formatBRL(st.income)} menos {formatBRL(st.committed)} já comprometidos (fixas, parcelas, contas e metas).
         </T>
+      </Card>
+
+      <SectionHeader title="Cartões" action={s.cards.length ? 'ver todos' : undefined} onAction={() => router.push('/cartoes')} />
+      <Card>
+        {cardRows.map((r) => (
+          <ListRow
+            key={r.card.id}
+            leading={<BankBadge bank={bankById(r.card.bank) ?? guessBank(r.card.name)} size={30} fallback="card" />}
+            title={r.card.name}
+            subtitle={`Vence ${formatDateBR(r.due).slice(0, 5)}${r.card.limit ? ` · ${Math.round(r.ratio * 100)}% do limite` : ''}`}
+            right={<Money value={r.total} />}
+            onPress={() => router.push('/cartoes')}
+          />
+        ))}
+        <ListRow
+          last
+          icon="add"
+          iconColor={C.gold}
+          title={s.cards.length ? 'Adicionar outro cartão' : 'Adicionar cartão de crédito'}
+          subtitle={s.cards.length ? undefined : 'Veja faturas futuras, parcelas e o melhor dia de compra'}
+          onPress={() => router.push('/cartao-form')}
+        />
+      </Card>
+
+      <Card onPress={() => router.push('/indice')}>
+        <Row gap={S.lg}>
+          <ScoreRing score={o.score.total} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <T variant="small">Índice Monecont</T>
+            <T variant="bodyStrong">{scoreLabel(o.score.total)}</T>
+            <T variant="small">Toque para ver o que compõe sua nota.</T>
+          </View>
+        </Row>
       </Card>
 
       {review > 0 && (

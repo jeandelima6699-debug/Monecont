@@ -6,7 +6,6 @@ import {
   applyImport as applyImportCore,
   createPlanForPurchase,
   dateInMonth,
-  demoState,
   emptyState,
   fingerprintManual,
   learnRule,
@@ -14,6 +13,7 @@ import {
   merchantKey,
   missionKey,
   newAchievements,
+  recurrenceFromEntry,
   today,
   weekKey,
   XP,
@@ -44,6 +44,8 @@ export interface NewTransaction {
   cardId?: ID;
   /** Compra parcelada no cartão: cria um plano de parcelamento. */
   installments?: number;
+  /** "Repete todo mês": vira despesa/receita fixa (ex.: salário, aluguel). */
+  repeatMonthly?: boolean;
 }
 
 export interface Celebration {
@@ -58,8 +60,14 @@ interface Actions {
   celebrations: Celebration[];
   dismissCelebration: () => void;
 
-  completeOnboarding: (args: { name: string; objective: Objective; accounts: Omit<Account, 'id'>[]; cards: Omit<Card, 'id' | 'paidInvoices'>[] }) => void;
-  loadDemo: () => void;
+  completeOnboarding: (args: {
+    name: string;
+    objective: Objective;
+    accounts: Omit<Account, 'id'>[];
+    cards: Omit<Card, 'id' | 'paidInvoices'>[];
+    /** Renda mensal fixa (salário) e o dia em que cai. Vai para a primeira conta. */
+    income?: { amount: Cents; day: number };
+  }) => void;
   resetAll: () => void;
   /** Troca todos os dados pelos de um backup já validado. */
   restoreBackup: (state: FinanceState) => void;
@@ -122,14 +130,33 @@ export const useFinance = create<FinanceStore>()(
       celebrations: [],
       dismissCelebration: () => set((s) => ({ celebrations: s.celebrations.slice(1) })),
 
-      completeOnboarding: ({ name, objective, accounts, cards }) =>
-        set((s) => ({
-          profile: { ...s.profile, name, objective, onboarded: true, createdAt: today() },
-          accounts: accounts.map((a) => ({ ...a, id: newId() })),
-          cards: cards.map((c) => ({ ...c, id: newId(), paidInvoices: [] })),
-        })),
+      completeOnboarding: ({ name, objective, accounts, cards, income }) =>
+        set((s) => {
+          const accs = accounts.map((a) => ({ ...a, id: newId() }));
+          const salary: Recurrence[] =
+            income && income.amount > 0
+              ? [
+                  {
+                    ...recurrenceFromEntry({
+                      description: 'Salário',
+                      amount: Math.abs(income.amount),
+                      date: dateInMonth(today().slice(0, 7), income.day),
+                      categoryId: 'salario',
+                      accountId: accs[0]?.id,
+                    }),
+                    id: newId(),
+                    paidMonths: [],
+                  },
+                ]
+              : [];
+          return {
+            profile: { ...s.profile, name, objective, onboarded: true, createdAt: today() },
+            accounts: accs,
+            cards: cards.map((c) => ({ ...c, id: newId(), paidInvoices: [] })),
+            recurrences: [...s.recurrences, ...salary],
+          };
+        }),
 
-      loadDemo: () => set(() => ({ ...demoState(today(), newId), celebrations: [] })),
       restoreBackup: (state) => set(() => ({ ...state, celebrations: [] })),
       resetAll: () => set(() => ({ ...emptyState(today()), celebrations: [] })),
       setObjective: (objective) => set((s) => ({ profile: { ...s.profile, objective } })),
@@ -151,7 +178,10 @@ export const useFinance = create<FinanceStore>()(
           }
           const id = newId();
           const owner = t.cardId ? `card:${t.cardId}` : `acc:${t.accountId ?? ''}`;
-          const rec = matchRecurrence(t, s.recurrences);
+          const matched = matchRecurrence(t, s.recurrences);
+          const created: Recurrence | undefined =
+            !matched && t.repeatMonthly ? { ...recurrenceFromEntry(t), id: newId(), paidMonths: [] } : undefined;
+          const rec = matched ?? created;
           const tx: Transaction = {
             id,
             date: t.date,
@@ -166,6 +196,7 @@ export const useFinance = create<FinanceStore>()(
           };
           return {
             transactions: [tx, ...s.transactions].sort((a, b) => b.date.localeCompare(a.date)),
+            recurrences: created ? [...s.recurrences, created] : s.recurrences,
             progress: progressFor(s, 5),
           };
         }),

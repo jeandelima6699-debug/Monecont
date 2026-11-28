@@ -2,10 +2,11 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 
-import { accountBalance, backupFileName, formatDateBR, parseBackup, serializeBackup, today, type BackupSummary, type FinanceState } from '@/core';
+import { backupFileName, formatDateBR, moneyOverview, parseBackup, serializeBackup, today, type BackupSummary, type FinanceState } from '@/core';
 import { pickBackupText, saveBackupFile } from '@/lib/backupFile';
 import { useFinance } from '@/store/useFinance';
-import { Button, Card, Field, ListRow, Money, MoneyField, Screen, SectionHeader, T } from '@/ui/components';
+import { BankBadge } from '@/ui/bank';
+import { Button, Card, Field, ListRow, Money, Pill, Screen, SectionHeader, T } from '@/ui/components';
 import { C } from '@/ui/theme';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -13,10 +14,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export default function Ajustes() {
   const s = useFinance();
   const [name, setName] = useState(s.profile.name);
-  const [newAcc, setNewAcc] = useState('');
-  const [newBal, setNewBal] = useState(0);
-  const [confirm, setConfirm] = useState<'reset' | 'demo' | null>(null);
-  const [formKey, setFormKey] = useState(0);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const money = moneyOverview(s as FinanceState);
   const [pendingRestore, setPendingRestore] = useState<{ state: FinanceState; summary: BackupSummary } | null>(null);
   const [backupMsg, setBackupMsg] = useState<{ text: string; error?: boolean } | null>(null);
 
@@ -49,27 +48,31 @@ export default function Ajustes() {
         <Field label="Seu nome" value={name} onChangeText={setName} onBlur={() => useFinance.setState((st) => ({ profile: { ...st.profile, name: name.trim() } }))} />
       </Card>
 
-      <SectionHeader title="Contas" />
-      <Card>
-        {s.accounts.map((a, i) => (
-          <ListRow key={a.id} last={i === s.accounts.length - 1} icon="wallet" iconColor={C.blue} title={a.name} subtitle="saldo calculado" right={<Money value={accountBalance(s as FinanceState, a.id)} />} />
-        ))}
-      </Card>
-      <Card key={formKey}>
-        <T variant="h3">Adicionar conta</T>
-        <Field label="Nome" value={newAcc} onChangeText={setNewAcc} placeholder="Ex.: Poupança, Carteira, VR" />
-        <MoneyField label="Saldo de hoje" value={newBal} onChange={setNewBal} />
-        <Button
-          label="Adicionar"
-          variant="ghost"
-          disabled={!newAcc.trim()}
-          onPress={() => {
-            s.upsertAccount({ name: newAcc.trim(), kind: 'corrente', initialBalance: newBal });
-            setNewAcc('');
-            setNewBal(0);
-            setFormKey((k) => k + 1);
-          }}
+      <SectionHeader title="Seu plano" />
+      <Card onPress={() => router.push('/planos')}>
+        <ListRow
+          last
+          icon="ribbon"
+          iconColor={C.gold}
+          title="Monecont Grátis"
+          subtitle="Conheça o Pro, que chega em breve"
+          right={<Pill tone="mint">Ativo</Pill>}
         />
+      </Card>
+
+      <SectionHeader title="Contas" action="adicionar" onAction={() => router.push('/conta-bancaria')} />
+      <Card>
+        {money.lines.map((l, i) => (
+          <ListRow
+            key={l.account.id}
+            last={i === money.lines.length - 1}
+            leading={<BankBadge bank={l.bank} size={30} />}
+            title={l.account.name}
+            subtitle={l.bank && l.bank.name !== l.account.name ? l.bank.name : 'toque para editar'}
+            right={<Money value={l.balance} />}
+            onPress={() => router.push({ pathname: '/conta-bancaria', params: { id: l.account.id } })}
+          />
+        ))}
       </Card>
 
       <SectionHeader title="Atalhos" />
@@ -137,28 +140,22 @@ export default function Ajustes() {
         <T variant="small">
           Nenhum dado é enviado para servidores nesta versão. Sincronização automática entre aparelhos chega com a conta Monecont.
         </T>
-        {confirm ? (
+        {confirmReset ? (
           <>
-            <T color={C.coral}>
-              {confirm === 'reset' ? 'Apagar todos os dados e recomeçar? Não dá para desfazer.' : 'Trocar seus dados pelos dados de exemplo? Os atuais serão apagados.'}
-            </T>
+            <T color={C.coral}>Apagar todos os dados e recomeçar? Não dá para desfazer. Se quiser guardar uma cópia, exporte o backup antes.</T>
             <Button
-              label="Sim, continuar"
+              label="Sim, apagar tudo"
               variant="danger"
               onPress={() => {
-                if (confirm === 'reset') s.resetAll();
-                else s.loadDemo();
-                setConfirm(null);
-                router.replace(confirm === 'reset' ? '/onboarding' : '/');
+                s.resetAll();
+                setConfirmReset(false);
+                router.replace('/onboarding');
               }}
             />
-            <Button label="Cancelar" variant="ghost" onPress={() => setConfirm(null)} />
+            <Button label="Cancelar" variant="ghost" onPress={() => setConfirmReset(false)} />
           </>
         ) : (
-          <>
-            <Button label="Carregar dados de exemplo" variant="ghost" onPress={() => setConfirm('demo')} />
-            <Button label="Apagar tudo e recomeçar" variant="danger" onPress={() => setConfirm('reset')} />
-          </>
+          <Button label="Apagar tudo e recomeçar" variant="danger" onPress={() => setConfirmReset(true)} />
         )}
       </Card>
       <T variant="small" style={{ textAlign: 'center' }}>Monecont · versão 0.1 (Fase 1)</T>
