@@ -16,8 +16,10 @@ import {
   newAchievements,
   reconcileRecurrences,
   refreshCategoryColors,
+  paymentTransactions,
   removeTransaction,
   recurrenceFromEntry,
+  unmarkPayment,
   today,
   weekKey,
   XP,
@@ -32,6 +34,7 @@ import {
   type ISODate,
   type MonthKey,
   type Objective,
+  type PaymentRef,
   type Recurrence,
   type RecurrenceSuggestion,
   type Transaction,
@@ -97,8 +100,11 @@ interface Actions {
   markRecurrencePaid: (id: ID, month: MonthKey) => void;
 
   upsertBill: (b: Omit<Bill, 'id' | 'paid'> & { id?: ID; paid?: boolean }) => void;
-  deleteBill: (id: ID) => void;
+  /** `withPayment`: conta já paga, apaga também o lançamento do pagamento (o dinheiro volta para a conta). */
+  deleteBill: (id: ID, opts?: { withPayment?: boolean }) => void;
   markBillPaid: (id: ID) => void;
+  /** Desfaz o "Paguei": apaga o lançamento do pagamento e a conta volta para "a pagar". */
+  unmarkPaid: (ref: PaymentRef) => { removed: number; fromStatement: boolean };
 
   upsertGoal: (g: Omit<Goal, 'id' | 'createdAt' | 'contributions' | 'saved'> & { id?: ID; saved?: Cents }) => void;
   deleteGoal: (id: ID) => void;
@@ -339,12 +345,41 @@ export const useFinance = create<FinanceStore>()(
         }),
 
       upsertBill: (b) =>
-        set((s) => ({
-          bills: b.id
-            ? s.bills.map((x) => (x.id === b.id ? { ...x, ...b, id: x.id } : x))
-            : [...s.bills, { ...b, id: newId(), paid: b.paid ?? false }],
-        })),
-      deleteBill: (id) => set((s) => ({ bills: s.bills.filter((b) => b.id !== id) })),
+        set((s) => {
+          if (!b.id) return { bills: [...s.bills, { ...b, id: newId(), paid: b.paid ?? false }] };
+          // Conta já paga: o lançamento do pagamento acompanha nome, valor e categoria corrigidos.
+          const paidWith = new Set(paymentTransactions(s, { kind: 'conta', refId: b.id, month: '' }).map((t) => t.id));
+          return {
+            bills: s.bills.map((x) => (x.id === b.id ? { ...x, ...b, id: x.id } : x)),
+            transactions: paidWith.size
+              ? s.transactions.map((t) =>
+                  paidWith.has(t.id) ? { ...t, description: b.name, amount: b.amount, categoryId: b.categoryId, billId: b.id } : t,
+                )
+              : s.transactions,
+          };
+        }),
+      deleteBill: (id, opts) =>
+        set((s) => {
+          const payments = opts?.withPayment ? new Set(paymentTransactions(s, { kind: 'conta', refId: id, month: '' }).map((t) => t.id)) : new Set<ID>();
+          return {
+            bills: s.bills.filter((b) => b.id !== id),
+            transactions: payments.size ? s.transactions.filter((t) => !payments.has(t.id)) : s.transactions,
+          };
+        }),
+      unmarkPaid: (ref) => {
+        const s = get();
+        const r = unmarkPayment(s, ref);
+        if (r.fromStatement) return { removed: 0, fromStatement: true };
+        set({
+          transactions: r.state.transactions,
+          recurrences: r.state.recurrences,
+          bills: r.state.bills,
+          cards: r.state.cards,
+          // O XP do "Paguei" sai junto: marcar e desmarcar não rende pontos.
+          progress: { ...s.progress, xp: Math.max(0, s.progress.xp - XP.billPaid) },
+        });
+        return { removed: r.removed.length, fromStatement: false };
+      },
       markBillPaid: (id) =>
         set((s) => {
           const b = s.bills.find((x) => x.id === id);

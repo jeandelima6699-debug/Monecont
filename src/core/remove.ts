@@ -1,3 +1,4 @@
+import { listPayments } from './agenda';
 import { invoiceDueMonth, invoiceFor } from './cards';
 import { addMonths, monthOf } from './dates';
 import type { Bill, Card, FinanceState, ID, MonthKey, Recurrence, Transaction } from './types';
@@ -125,4 +126,65 @@ export function removeTransaction<S extends FinanceState>(
     : state.cards;
 
   return { ...state, transactions, recurrences, bills, cards };
+}
+
+/**
+ * Desmarcar "paga" (o "Paguei" apertado sem querer).
+ *
+ * Em Contas a pagar a pessoa vê a conta, não o lançamento. Desmarcar acha os lançamentos que
+ * registraram aquele pagamento, apaga e devolve a conta para "a pagar": o dinheiro volta para
+ * a conta e o "livre para gastar" volta a reservar o valor.
+ * Pagamento que veio do extrato importado não é desfeito aqui: o banco diz que foi pago.
+ */
+
+export type PaymentRef = { kind: 'conta' | 'fixa' | 'fatura'; refId: ID; month: MonthKey };
+
+/** Lançamentos que registraram o pagamento desta conta (avulsa, fixa do mês ou fatura). */
+export function paymentTransactions(state: FinanceState, ref: PaymentRef): Transaction[] {
+  return state.transactions.filter((t) => {
+    const l = transactionLinks(state, t.id);
+    if (ref.kind === 'conta') return l.bill?.id === ref.refId;
+    if (ref.kind === 'fatura') return l.invoice?.card.id === ref.refId && l.invoice.month === ref.month;
+    return l.recurrence?.recurrence.id === ref.refId && l.recurrence.month === ref.month;
+  });
+}
+
+export interface UnmarkResult<S> {
+  state: S;
+  /** Lançamentos apagados. */
+  removed: Transaction[];
+  /** O extrato importado mostra o pagamento: nada foi mudado. */
+  fromStatement: boolean;
+}
+
+export function unmarkPayment<S extends FinanceState>(state: S, ref: PaymentRef): UnmarkResult<S> {
+  const linked = paymentTransactions(state, ref);
+  const imported = linked.filter((t) => t.source !== 'manual');
+  if (imported.length > 0) return { state, removed: [], fromStatement: true };
+
+  let next = state;
+  for (const t of linked) next = removeTransaction(next, t.id);
+
+  // Garante o "a pagar" mesmo quando o "Paguei" não criou lançamento (ex.: sem conta cadastrada).
+  if (ref.kind === 'conta') {
+    next = { ...next, bills: next.bills.map((b) => (b.id === ref.refId ? { ...b, paid: false, paidAt: undefined } : b)) };
+  } else if (ref.kind === 'fixa') {
+    next = {
+      ...next,
+      recurrences: next.recurrences.map((r) => (r.id === ref.refId ? { ...r, paidMonths: r.paidMonths.filter((m) => m !== ref.month) } : r)),
+    };
+  } else {
+    next = {
+      ...next,
+      cards: next.cards.map((c) => (c.id === ref.refId ? { ...c, paidInvoices: c.paidInvoices.filter((m) => m !== ref.month) } : c)),
+    };
+  }
+
+  // Fatura que continua paga por um pagamento do extrato perto do vencimento (sem vínculo direto).
+  const stillPaid = listPayments(next, `${ref.month}-01`, 0).some(
+    (p) => p.kind === ref.kind && p.refId === ref.refId && p.month === ref.month && p.paid,
+  );
+  if (stillPaid) return { state, removed: [], fromStatement: true };
+
+  return { state: next, removed: linked, fromStatement: false };
 }

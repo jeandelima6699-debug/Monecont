@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { listPayments } from '../agenda';
-import { removeTransaction, transactionLinks } from '../remove';
+import { paymentTransactions, removeTransaction, transactionLinks, unmarkPayment } from '../remove';
+import { accountBalance } from '../budget';
 import { startingPoint } from '../start';
 import { emptyState } from '../state';
 import type { FinanceState, Recurrence, Transaction } from '../types';
@@ -166,5 +167,58 @@ describe('compra no cartão numa fatura já paga pelo app', () => {
     // Uma compra na fatura aberta continua aparecendo.
     const aberta = { ...s, transactions: [tx('nova', '2026-11-20', -5000, { accountId: undefined, cardId: 'c' })] };
     expect(listPayments(aberta, '2026-11-30').some((p) => p.kind === 'fatura' && p.month === '2026-12')).toBe(true);
+  });
+});
+
+describe('desmarcar "paga" (Paguei sem querer)', () => {
+  const bill = { id: 'b', name: 'Aluguel mãe', amount: -113000, dueDate: '2026-12-01', categoryId: 'moradia', paid: true, paidAt: '2026-12-01', reminderDaysBefore: 3 };
+
+  it('conta avulsa: o lançamento sai, a conta volta para "a pagar" e o saldo volta', () => {
+    const s: FinanceState = { ...base(), bills: [bill], transactions: [tx('p', '2026-12-01', -113000, { billId: 'b', description: 'Aluguel mãe' })] };
+    expect(paymentTransactions(s, { kind: 'conta', refId: 'b', month: '2026-12' }).map((t) => t.id)).toEqual(['p']);
+    const r = unmarkPayment(s, { kind: 'conta', refId: 'b', month: '2026-12' });
+    expect(r.fromStatement).toBe(false);
+    expect(r.removed).toHaveLength(1);
+    expect(r.state.transactions).toHaveLength(0);
+    expect(r.state.bills[0]).toMatchObject({ paid: false, paidAt: undefined });
+    expect(accountBalance(r.state, 'a')).toBe(200000);
+    expect(listPayments(r.state, '2026-12-01').find((p) => p.refId === 'b')?.paid).toBe(false);
+  });
+
+  it('fixa do mês: só o pagamento daquele mês é desfeito', () => {
+    const s: FinanceState = {
+      ...base(),
+      recurrences: [rec('aluguel', -120000, 15, { paidMonths: ['2026-11', '2026-12'] })],
+      transactions: [
+        tx('nov', '2026-11-15', -120000, { recurrenceId: 'aluguel' }),
+        tx('dez', '2026-12-01', -120000, { recurrenceId: 'aluguel' }),
+      ],
+    };
+    const r = unmarkPayment(s, { kind: 'fixa', refId: 'aluguel', month: '2026-12' });
+    expect(r.state.transactions.map((t) => t.id)).toEqual(['nov']);
+    expect(r.state.recurrences[0].paidMonths).toEqual(['2026-11']);
+  });
+
+  it('fatura: o pagamento sai e a fatura volta para "a pagar"', () => {
+    const card = { id: 'c', name: 'Nubank', limit: 500000, closingDay: 28, dueDay: 5, color: '#000000', paidInvoices: ['2026-12'] };
+    const s: FinanceState = {
+      ...base(),
+      cards: [card],
+      transactions: [tx('f', '2026-12-01', -50000, { categoryId: 'fatura', description: 'Pagamento fatura Nubank', invoice: { cardId: 'c', month: '2026-12' } })],
+    };
+    const r = unmarkPayment(s, { kind: 'fatura', refId: 'c', month: '2026-12' });
+    expect(r.state.transactions).toHaveLength(0);
+    expect(r.state.cards[0].paidInvoices).toEqual([]);
+  });
+
+  it('pagamento que veio do extrato importado não é desfeito', () => {
+    const s: FinanceState = {
+      ...base(),
+      recurrences: [rec('aluguel', -120000, 15)],
+      transactions: [tx('imp', '2026-12-01', -120000, { recurrenceId: 'aluguel', source: 'importacao' })],
+    };
+    const r = unmarkPayment(s, { kind: 'fixa', refId: 'aluguel', month: '2026-12' });
+    expect(r.fromStatement).toBe(true);
+    expect(r.state).toBe(s);
   });
 });

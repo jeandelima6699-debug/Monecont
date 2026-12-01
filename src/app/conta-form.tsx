@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { formatBRL, formatDateBR } from '@/core';
 import { useToday } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
-import { Button, Card, Chips, Field, MoneyField, Screen, T, type IconName } from '@/ui/components';
+import { Button, Card, Chips, Field, MoneyField, Pill, Screen, Spread, T, type IconName } from '@/ui/components';
 import { C } from '@/ui/theme';
 
 export default function ContaForm() {
@@ -17,19 +18,45 @@ export default function ContaForm() {
   const [categoryId, setCategoryId] = useState(bill?.categoryId ?? 'impostos');
   const [reminder, setReminder] = useState(bill?.reminderDaysBefore ?? 3);
   const [barcode, setBarcode] = useState(bill?.barcode ?? '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const dueISO = parseBR(due);
   const valid = name.trim() && amount > 0 && dueISO;
   const cats = s.categories.filter((c) => c.group === 'essencial' || c.group === 'estilo');
+  const remove = (withPayment: boolean) => {
+    if (!bill) return;
+    s.deleteBill(bill.id, { withPayment });
+    router.back();
+  };
 
   return (
     <Screen title={bill ? 'Editar conta' : 'Nova conta'} back>
-      <T variant="muted">Para contas que não se repetem todo mês: IPVA, IPTU, matrícula, boleto avulso.</T>
+      {bill?.paid ? (
+        <Card variant="inner">
+          <Spread>
+            <T variant="small" color={C.text}>{`Paga em ${formatDateBR(bill.paidAt ?? todayISO)}`}</T>
+            <Pill tone="mint" icon="checkmark">paga</Pill>
+          </Spread>
+          <T variant="small">Se marcou sem querer, desmarque: o lançamento do pagamento sai do extrato e o valor volta para a conta.</T>
+          <Button
+            label="Desmarcar como paga"
+            icon="arrow-undo"
+            variant="ghost"
+            onPress={() => s.unmarkPaid({ kind: 'conta', refId: bill.id, month: bill.dueDate.slice(0, 7) })}
+          />
+        </Card>
+      ) : (
+        <T variant="muted">Para contas que não se repetem todo mês: IPVA, IPTU, matrícula, boleto avulso.</T>
+      )}
       <Card>
         <Field label="Nome" value={name} onChangeText={setName} placeholder="Ex.: IPVA" />
         <MoneyField label="Valor" value={amount} onChange={setAmount} />
         <Field label="Vencimento (dd/mm/aaaa)" value={due} onChangeText={setDue} keyboardType="numbers-and-punctuation" />
-        {!dueISO && <T variant="small" color={C.coral}>Data inválida.</T>}
+        {!dueISO ? (
+          <T variant="small" color={C.coral}>Data inválida. Use dia/mês/ano, ex.: 10/12/2026.</T>
+        ) : bill?.paid && dueISO !== bill.dueDate ? (
+          <T variant="small">Só o vencimento muda; a data do pagamento continua {formatDateBR(bill.paidAt ?? todayISO)}.</T>
+        ) : null}
         <Field label="Código de barras ou Pix (opcional)" value={barcode} onChangeText={setBarcode} placeholder="Cole aqui para copiar no dia" />
       </Card>
       <T variant="label">Categoria</T>
@@ -49,16 +76,25 @@ export default function ContaForm() {
           router.back();
         }}
       />
-      {bill && (
-        <Button
-          label="Apagar conta"
-          variant="danger"
-          onPress={() => {
-            s.deleteBill(bill.id);
-            router.back();
-          }}
-        />
-      )}
+      {bill && confirmDelete ? (
+        <Card variant="alert">
+          <T variant="bodyStrong">Apagar “{bill.name}”?</T>
+          {bill.paid ? (
+            <>
+              <T variant="small" color={C.text}>
+                {`Ela já foi marcada como paga: há um lançamento de ${formatBRL(Math.abs(bill.amount))} no extrato. Se a conta foi engano, apague o pagamento junto para o dinheiro voltar para a conta.`}
+              </T>
+              <Button label="Apagar a conta e o pagamento" variant="danger" onPress={() => remove(true)} />
+              <Button label="Apagar só a conta" variant="ghost" onPress={() => remove(false)} />
+            </>
+          ) : (
+            <Button label="Sim, apagar" variant="danger" onPress={() => remove(false)} />
+          )}
+          <Button label="Cancelar" variant="ghost" onPress={() => setConfirmDelete(false)} />
+        </Card>
+      ) : bill ? (
+        <Button label="Apagar conta" variant="danger" onPress={() => setConfirmDelete(true)} />
+      ) : null}
     </Screen>
   );
 }
