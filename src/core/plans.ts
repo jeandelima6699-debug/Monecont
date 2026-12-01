@@ -21,6 +21,12 @@ export const PRO_PRICE: Record<Billing, Cents> = { mensal: 1990, anual: 17900 };
 export const FOUNDER_PRICE: Record<Billing, Cents> = { mensal: 1490, anual: 11900 };
 export const FOUNDER_SPOTS = 100;
 
+/**
+ * Liga o botão "Assinar o Pro". Fica desligado até o Mercado Pago estar configurado e
+ * testado com as contas de teste (credenciais, webhook e funções publicadas no Supabase).
+ */
+export const CHECKOUT_OPEN = false;
+
 /** Vagas de fundador que ainda restam (nunca negativo). */
 export function founderSpotsLeft(taken: number): number {
   return Math.max(0, FOUNDER_SPOTS - Math.max(0, Math.floor(taken)));

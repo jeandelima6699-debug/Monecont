@@ -23,6 +23,7 @@ export * from './import/pipeline';
 export * from './import/pdfText';
 export * from './statement';
 export * from './plans';
+export * from './subscription';
 export * from './cardCatalog';
 export * from './cardAdvisor';
 export * from './challenges';

@@ -67,3 +67,35 @@ $$;
 
 revoke all on function public.referral_count() from public, anon;
 grant execute on function public.referral_count() to authenticated;
+
+-- ---------------------------------------------------------------- Assinaturas do Pro (Mercado Pago)
+-- Só o servidor escreve (funções mp-assinar, mp-webhook e mp-cancelar, com a chave de serviço).
+-- Cada pessoa só consegue LER a própria linha. Quem é Pro nunca vem de um campo do aparelho.
+create table if not exists public.subscriptions (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  mp_preapproval_id text unique,
+  plan text not null check (plan in ('mensal', 'anual')),
+  founder boolean not null default false,
+  founder_since timestamptz,
+  amount integer not null,
+  status text not null default 'pending' check (status in ('pending', 'authorized', 'paused', 'cancelled')),
+  current_period_end timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.subscriptions enable row level security;
+
+drop policy if exists "subscriptions: ler a propria" on public.subscriptions;
+create policy "subscriptions: ler a propria" on public.subscriptions
+  for select to authenticated using ((select auth.uid()) = user_id);
+
+-- Vagas de fundador já ocupadas (para a tela de Planos mostrar quantas restam).
+create or replace function public.founder_spots_taken()
+returns integer
+language sql stable security definer set search_path = ''
+as $$
+  select count(*)::int from public.subscriptions where founder_since is not null;
+$$;
+revoke all on function public.founder_spots_taken() from public;
+grant execute on function public.founder_spots_taken() to anon, authenticated;

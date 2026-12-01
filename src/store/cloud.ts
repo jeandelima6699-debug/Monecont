@@ -298,6 +298,11 @@ export async function deleteAccount() {
   if (timer) clearTimeout(timer);
   timer = null;
   ready = false;
+  // Antes de apagar, cancela a assinatura no Mercado Pago para o cartão não seguir sendo cobrado.
+  // Sem assinatura (ou pagamento ainda não configurado), a função só responde e segue.
+  const cancel = await supabase.functions.invoke('mp-cancelar', { body: {} }).catch(() => null);
+  const cancelStatus = (cancel?.error as { context?: Response } | undefined)?.context?.status;
+  if (cancelStatus === 502) throw new Error('Não deu para cancelar sua assinatura do Pro agora. Tente de novo em instantes antes de excluir a conta.');
   const { error } = await supabase.rpc('delete_my_account');
   if (error) throw error;
   await supabase.auth.signOut({ scope: 'local' });

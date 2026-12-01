@@ -44,6 +44,7 @@ export function siteUrl(path = ''): string {
 /** Mensagens do Supabase em português. */
 export function authErrorMessage(e: unknown): string {
   const msg = (e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e)).toLowerCase();
+  if (msg.startsWith('não deu para cancelar')) return (e as { message: string }).message;
   if (msg.includes('invalid login credentials')) return 'E-mail ou senha incorretos.';
   if (msg.includes('email not confirmed')) return 'Confirme seu e-mail antes de entrar. O link está na sua caixa de entrada (veja também o spam).';
   if (msg.includes('user already registered') || msg.includes('already been registered')) return 'Já existe uma conta com este e-mail. Toque em "Já tenho conta".';

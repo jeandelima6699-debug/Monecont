@@ -1,0 +1,39 @@
+// Peças comuns das funções (Deno). Os segredos vêm do painel do Supabase: Edge Functions → Secrets.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+export const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+export const MP_ACCESS_TOKEN = Deno.env.get('MP_ACCESS_TOKEN') ?? '';
+export const MP_WEBHOOK_SECRET = Deno.env.get('MP_WEBHOOK_SECRET') ?? '';
+export const SITE_URL = Deno.env.get('SITE_URL') ?? 'https://monecont.vercel.app';
+
+export const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+export function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+}
+
+/** Cliente com poder de servidor: ignora as regras de linha. Só dentro das funções. */
+export const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+
+/** Quem está chamando, pelo login enviado pelo app. */
+export async function callerFrom(req: Request) {
+  const auth = req.headers.get('Authorization') ?? '';
+  const client = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+  const { data } = await client.auth.getUser();
+  return data.user ?? null;
+}
+
+export async function mp(path: string, init: RequestInit = {}) {
+  const res = await fetch(`https://api.mercadopago.com${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+  });
+  const body = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, body };
+}
