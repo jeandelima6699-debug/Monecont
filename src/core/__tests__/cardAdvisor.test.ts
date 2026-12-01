@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { averageCardSpend, eligibleCards, rankCards, requirementText } from '../cardAdvisor';
-import { PREMIUM_CARDS } from '../cardCatalog';
+import { averageCardSpend, cardMoment, eligibleCards, rankCards, requirementText } from '../cardAdvisor';
+import { ALL_CARDS, BASIC_CARDS, PREMIUM_CARDS } from '../cardCatalog';
 import { emptyState } from '../state';
 import type { FinanceState } from '../types';
 
@@ -57,9 +57,34 @@ describe('cartão ideal', () => {
     expect(rankCards({ ...base, invested: 100000000 }, A).map((x) => x.card.id)).toContain('inter-win');
   });
 
-  it('renda abaixo do que os bancos pedem: só sobra o que não exige renda', () => {
-    const ids = eligibleCards({ monthlySpend: 300000, intlShare: 0, travelsPerYear: 0, wantsLounge: false, income: 500000, invested: 0 }).map((c) => c.id);
-    expect(ids).toEqual(['revolut-ultra']);
+  it('renda abaixo do que os bancos pedem: premium sai, os básicos ficam', () => {
+    const cards = eligibleCards({ monthlySpend: 300000, intlShare: 0, travelsPerYear: 0, wantsLounge: false, income: 500000, invested: 0 });
+    expect(cards.filter((c) => c.tier !== 'basico').map((c) => c.id)).toEqual(['revolut-ultra']);
+    expect(cards.filter((c) => c.tier === 'basico')).toHaveLength(BASIC_CARDS.length);
+  });
+
+  it('quem ganha pouco e gasta pouco recebe um cartão sem anuidade em primeiro', () => {
+    const [first] = rankCards({ monthlySpend: 150000, intlShare: 0, travelsPerYear: 0, wantsLounge: false, income: 300000, moment: 'comecar' }, A);
+    expect(first.card.tier).toBe('basico');
+    expect(first.feePaid).toBe(0);
+    expect(first.card.id).toBe('inter-gold'); // único básico com cashback garantido
+    expect(first.cashbackValue).toBe(4500); // 0,25% de R$ 1.500 × 12
+  });
+
+  it('reorganizando as contas: só sem anuidade, com limite garantido primeiro', () => {
+    const r = rankCards({ monthlySpend: 2000000, intlShare: 0, travelsPerYear: 4, wantsLounge: true, income: 3000000, invested: 100000000, moment: 'reorganizar' }, A);
+    expect(r.every((x) => x.card.annualFee === 0)).toBe(true);
+    expect(r[0].card.securedLimit).toBe(true);
+  });
+
+  it('o momento vem dos dados: atraso ou dívida, renda menor, renda maior', () => {
+    const s = { ...emptyState('2026-11-01') };
+    s.profile = { ...s.profile, onboarded: true, objective: 'controle' };
+    expect(cardMoment(s, '2026-12-01')).toBe('comecar');
+    s.recurrences = [{ id: 'sal', name: 'Salário', amount: 1200000, kind: 'receita', dayOfMonth: 5, categoryId: 'salario', active: true, paidMonths: [], variable: false, matchKey: 'salario', reminderDaysBefore: 0 }];
+    expect(cardMoment(s, '2026-12-01')).toBe('crescer');
+    s.profile = { ...s.profile, objective: 'sair_dividas' };
+    expect(cardMoment(s, '2026-12-01')).toBe('reorganizar');
   });
 
   it('basta uma das condições: renda, investimento ou gasto', () => {
@@ -84,12 +109,16 @@ describe('cartão ideal', () => {
   });
 
   it('todo cartão do catálogo tem pontuação e anuidade coerentes', () => {
+    for (const c of BASIC_CARDS) {
+      expect(c.annualFee).toBe(0);
+      expect(c.tier).toBe('basico');
+    }
     for (const c of PREMIUM_CARDS) {
       expect(c.ptsBR).toBeGreaterThan(0);
       expect(c.ptsIntl).toBeGreaterThanOrEqual(c.ptsBR);
       expect(c.annualFee).toBeGreaterThanOrEqual(0);
     }
-    expect(new Set(PREMIUM_CARDS.map((c) => c.id)).size).toBe(PREMIUM_CARDS.length);
+    expect(new Set(ALL_CARDS.map((c) => c.id)).size).toBe(ALL_CARDS.length);
   });
 
   it('gasto médio no cartão: compras e parcelamentos dos últimos 90 dias', () => {

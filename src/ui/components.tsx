@@ -12,6 +12,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextInputProps,
@@ -22,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { formatBRL, parseMoney } from '@/core';
-import { alpha, C, F, MAX_WIDTH, R, S, TAB_SPACE, tint, toneColor, WIDE_MAX_WIDTH, type Tone } from './theme';
+import { alpha, C, DESK_MAX_WIDTH, F, MAX_WIDTH, R, S, TAB_SPACE, tint, toneColor, WIDE_BREAKPOINT, WIDE_MAX_WIDTH, type Tone } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -72,6 +73,9 @@ export function Screen({
   scroll?: boolean;
 }) {
   const scrollY = useState(() => new Animated.Value(0))[0];
+  // Computador: coluna mais larga, mais respiro em cima e sem espaço para a barra de baixo (vira menu lateral).
+  const desk = useWindowDimensions().width >= WIDE_BREAKPOINT;
+  const maxWidth = wide ? WIDE_MAX_WIDTH : desk ? DESK_MAX_WIDTH : MAX_WIDTH;
   const enter = useState(() => new Animated.Value(0))[0];
   const [compact, setCompact] = useState(false);
 
@@ -107,7 +111,7 @@ export function Screen({
     <Animated.View
       style={[
         styles.content,
-        wide && { maxWidth: WIDE_MAX_WIDTH },
+        { maxWidth },
         { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] },
       ]}>
       {header}
@@ -119,7 +123,7 @@ export function Screen({
   const barOpacity = scrollY.interpolate({ inputRange: [36, 72], outputRange: [0, 1], extrapolate: 'clamp' });
   const topBar = title ? (
     <Animated.View pointerEvents={compact ? 'auto' : 'none'} style={[styles.topBar, { opacity: barOpacity }]}>
-      <View style={[styles.topBarInner, wide && { maxWidth: WIDE_MAX_WIDTH + S.lg * 2 }]}>
+      <View style={[styles.topBarInner, { maxWidth: maxWidth + S.lg * 2 }, desk && { paddingHorizontal: S.xl }]}>
         {back ? backButton : <View style={{ width: 4 }} />}
         <T variant="h3" numberOfLines={1} style={{ flex: 1 }}>
           {title}
@@ -133,7 +137,7 @@ export function Screen({
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       {scroll ? (
         <Animated.ScrollView
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[styles.scroll, desk && styles.scrollDesk]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={Platform.OS === 'web'}
           scrollEventThrottle={16}
@@ -141,7 +145,7 @@ export function Screen({
           {body}
         </Animated.ScrollView>
       ) : (
-        <View style={[styles.scroll, { flex: 1 }]}>{body}</View>
+        <View style={[styles.scroll, desk && styles.scrollDesk, { flex: 1 }]}>{body}</View>
       )}
       {topBar}
     </SafeAreaView>
@@ -563,6 +567,7 @@ const text = StyleSheet.create({
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
   scroll: { paddingHorizontal: S.lg, paddingTop: S.sm, paddingBottom: TAB_SPACE, alignItems: 'center' },
+  scrollDesk: { paddingHorizontal: S.xxl * 1.5, paddingTop: S.xxl, paddingBottom: S.xxl * 2 },
   content: { width: '100%', maxWidth: MAX_WIDTH, gap: S.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: S.sm, marginBottom: S.xs, minHeight: 44 },
   backBtn: {

@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import {
@@ -43,12 +43,25 @@ export default function Consultor() {
   const plan = useMemo(() => distributionPlan(state, o.month), [state, o.month]);
   const diag = useMemo(() => diagnosis(state, o.month), [state, o.month]);
   const scoreTips = useMemo(() => creditScoreTips(state, o.todayISO), [state, o.todayISO]);
-  const [allTips, setAllTips] = useState(false);
+  const scoreAlerts = scoreTips.filter((t) => t.status === 'atencao').length;
 
   return (
     <Screen title="Consultor" subtitle={`${summary.historyMonths} ${summary.historyMonths === 1 ? 'mês' : 'meses'} de dados analisados`}>
       <T variant="label">Seu objetivo</T>
       <Chips options={OBJECTIVES} value={s.profile.objective} onChange={s.setObjective} wrap={false} />
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+        <Tool
+          icon="speedometer"
+          color={scoreAlerts ? C.coral : C.mint}
+          title="Subir seu score"
+          sub={scoreAlerts ? `${scoreAlerts} ${scoreAlerts === 1 ? 'ponto pesa' : 'pontos pesam'} contra` : 'O que ajuda, pelos seus dados'}
+          href="/score"
+        />
+        <Tool icon="card" color={C.gold} title="Cartão ideal" sub="Do sem anuidade ao premium" href="/cartao-ideal" pro />
+        <Tool icon="trending-up" color={C.gold} title="Reserva x CDI" sub="Quanto sua reserva podia render" href="/reserva-cdi" pro />
+        <Tool icon="calculator" color={C.blue} title="Posso comprar?" sub="À vista ou parcelado" href="/simulador" />
+      </View>
 
       <Card>
         <Spread>
@@ -127,62 +140,21 @@ export default function Consultor() {
         )}
       </Card>
 
-      <SectionHeader title="Como subir seu score" action={allTips ? 'Ver menos' : `Ver todas (${scoreTips.length})`} onAction={() => setAllTips(!allTips)} />
-      <Card style={{ gap: S.md }}>
-        {(allTips ? scoreTips : scoreTips.slice(0, 3)).map((t) => {
-          const color = t.status === 'atencao' ? C.coral : t.status === 'ok' ? C.mint : C.blue;
-          return (
-            <Row key={t.id} gap={S.md} style={{ alignItems: 'flex-start' }}>
-              <IconBadge icon={t.icon as IconName} color={color} size={30} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T variant="bodyStrong">{t.title}</T>
-                <T variant="small">{t.body}</T>
-                {t.route ? (
-                  <T variant="small" color={C.gold} onPress={() => router.push(t.route as Href)}>Ver agora →</T>
-                ) : null}
-              </View>
-            </Row>
-          );
-        })}
-        <T variant="small" color={C.faint}>O score é calculado pela Serasa, Boa Vista e SPC. Ninguém garante um número; esses hábitos são o que eles medem.</T>
-      </Card>
-
-      <SectionHeader title="Ferramentas" />
-      <Card variant="inner" style={{ borderWidth: 1, borderColor: C.gold }}>
-        <Row gap={S.md}>
-          <IconBadge icon="trending-up" color={C.gold} />
-          <View style={{ flex: 1 }}>
-            <T variant="bodyStrong">Sua reserva rende o quanto podia?</T>
-            <T variant="small">Compara onde ela está com o CDI e a poupança, com as taxas do Banco Central de hoje.</T>
-          </View>
-          <Pill tone="gold" icon="diamond">Pro</Pill>
-        </Row>
-        <Button label="Ver Reserva x CDI" onPress={() => router.push('/reserva-cdi')} />
-      </Card>
-
-      <Card variant="inner" style={{ borderWidth: 1, borderColor: C.gold }}>
-        <Row gap={S.md}>
-          <IconBadge icon="card" color={C.gold} />
-          <View style={{ flex: 1 }}>
-            <T variant="bodyStrong">Qual cartão combina com você?</T>
-            <T variant="small">Compara cartões premium pelo seu gasto: milhas, sala VIP e anuidade. Mostra quanto cada um devolve por ano.</T>
-          </View>
-          <Pill tone="gold" icon="diamond">Pro</Pill>
-        </Row>
-        <Button label="Ver meu cartão ideal" onPress={() => router.push('/cartao-ideal')} />
-      </Card>
-
-      <Card variant="inner">
-        <Row gap={S.md}>
-          <IconBadge icon="calculator" color={C.blue} />
-          <View style={{ flex: 1 }}>
-            <T variant="bodyStrong">Posso comprar?</T>
-            <T variant="small">Simule uma compra à vista ou parcelada e veja o efeito nos próximos meses.</T>
-          </View>
-        </Row>
-        <Button label="Abrir simulador" variant="ghost" onPress={() => router.push('/simulador')} />
-      </Card>
     </Screen>
+  );
+}
+
+/** Atalho para uma ferramenta do consultor (2 por linha no celular). */
+function Tool({ icon, color, title, sub, href, pro }: { icon: IconName; color: string; title: string; sub: string; href: Href; pro?: boolean }) {
+  return (
+    <Card variant="inner" onPress={() => router.push(href)} style={{ flexBasis: '22%', flexGrow: 1, gap: 6, minWidth: 150 }}>
+      <Spread>
+        <IconBadge icon={icon} color={color} size={32} />
+        {pro ? <Pill tone="gold" icon="diamond">Pro</Pill> : null}
+      </Spread>
+      <T variant="bodyStrong" numberOfLines={1}>{title}</T>
+      <T variant="small" numberOfLines={2}>{sub}</T>
+    </Card>
   );
 }
 

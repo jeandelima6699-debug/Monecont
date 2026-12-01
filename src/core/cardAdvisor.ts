@@ -1,12 +1,15 @@
-import { DEFAULT_REQUIREMENT, PREMIUM_CARDS, type CardRequirement, type PremiumCard } from './cardCatalog';
-import { addDays } from './dates';
+import { listPayments } from './agenda';
+import { expectedIncome } from './budget';
+import { ALL_CARDS, DEFAULT_REQUIREMENT, type CardRequirement, type PremiumCard } from './cardCatalog';
+import { addDays, monthOf } from './dates';
 import { formatBRL } from './money';
 import type { Cents, FinanceState, ISODate } from './types';
 
 /**
- * "Cartão ideal": qual cartão premium rende mais para o jeito que a pessoa gasta.
- * Cálculo determinístico: pontos do ano viram milhas (valor do milheiro), somam as salas VIP
- * que ela de fato usaria e descontam a anuidade que sobra depois da isenção.
+ * "Cartão ideal": qual cartão rende mais para o jeito que a pessoa gasta e para o momento de vida.
+ * Cálculo determinístico: pontos do ano viram milhas (valor do milheiro), mais o cashback e as
+ * salas VIP que ela de fato usaria, menos a anuidade que sobra depois da isenção.
+ * Quem está reorganizando as contas só vê cartão sem anuidade, com limite garantido primeiro.
  * A IA, quando existir, só explica este resultado.
  */
 
@@ -23,6 +26,26 @@ export interface CardProfile {
   invested?: Cents;
   /** Renda mensal. Sem ela, cartão que pede renda fica de fora (melhor não indicar do que indicar errado). */
   income?: Cents;
+  /** Momento de vida: muda o que entra no ranking. */
+  moment?: CardMoment;
+}
+
+/**
+ * - reorganizar: contas atrasadas ou dívidas. Cartão novo só sem anuidade; o foco é o score.
+ * - comecar: renda menor ou primeiro cartão. Sem anuidade, com algum retorno.
+ * - crescer: contas em dia e renda maior. Vale comparar tudo, premium incluído.
+ */
+export type CardMoment = 'reorganizar' | 'comecar' | 'crescer';
+
+/** Renda a partir da qual o premium começa a fazer conta (os bancos pedem ~R$ 10 mil). */
+export const GROW_INCOME: Cents = 800000;
+
+/** Momento de vida pelo que o app já sabe: atrasos, dívidas, objetivo e renda. */
+export function cardMoment(state: FinanceState, todayISO: ISODate): CardMoment {
+  const overdue = listPayments(state, todayISO).some((p) => p.overdue && !p.paid);
+  const debt = state.profile.objective === 'sair_dividas' || state.goals.some((g) => g.kind === 'divida' && g.saved < g.target);
+  if (overdue || debt) return 'reorganizar';
+  return expectedIncome(state, monthOf(todayISO)) >= GROW_INCOME ? 'crescer' : 'comecar';
 }
 
 export interface CardAssumptions {
@@ -41,11 +64,12 @@ export interface CardScore {
   card: PremiumCard;
   pointsYear: number;
   pointsValue: Cents;
+  cashbackValue: Cents;
   feePaid: Cents;
   feeNote: string;
   loungeVisits: number;
   loungeValue: Cents;
-  /** Ganho líquido no ano: milhas + salas VIP − anuidade. */
+  /** Ganho líquido no ano: milhas + cashback + salas VIP − anuidade. */
   net: Cents;
   reasons: string[];
 }
@@ -108,35 +132,45 @@ export function requirementText(card: PremiumCard): string {
   if (req.income !== undefined) parts.push(`renda a partir de ${shortBRL(req.income)}/mês`);
   if (req.invested !== undefined) parts.push(`${shortBRL(req.invested)} investidos no ${card.bank}`);
   if (req.spend !== undefined) parts.push(`gasto de ${shortBRL(req.spend)}/mês no cartão`);
-  if (!parts.length) return 'Sem renda mínima';
+  if (!parts.length) return card.tier === 'basico' ? 'Sem renda mínima; passa pela análise de crédito do banco' : 'Sem renda mínima';
   const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} ou ${parts[parts.length - 1]}` : parts[0];
   return `Pede ${text}`;
 }
 
-export function eligibleCards(p: CardProfile, catalog: PremiumCard[] = PREMIUM_CARDS): PremiumCard[] {
+export function eligibleCards(p: CardProfile, catalog: PremiumCard[] = ALL_CARDS): PremiumCard[] {
   return catalog.filter((c) => meetsRequirement(c, p));
 }
 
-export function rankCards(p: CardProfile, a: CardAssumptions = DEFAULT_CARD_ASSUMPTIONS, catalog: PremiumCard[] = PREMIUM_CARDS): CardScore[] {
+export function rankCards(p: CardProfile, a: CardAssumptions = DEFAULT_CARD_ASSUMPTIONS, catalog: PremiumCard[] = ALL_CARDS): CardScore[] {
   const intl = Math.min(1, Math.max(0, p.intlShare));
   const usdMonth = p.monthlySpend / 100 / a.dollar;
-  return eligibleCards(p, catalog)
-    .map((card) => {
-      const pointsYear = Math.round(12 * usdMonth * ((1 - intl) * card.ptsBR + intl * card.ptsIntl));
-      const pointsValue = Math.round((pointsYear / 1000) * a.milheiro);
-      const { fee, note } = feeFor(card, p);
-      const loungeVisits = loungeVisitsFor(card, p);
-      const loungeValue = loungeVisits * a.loungeVisit;
-      const net = pointsValue + loungeValue - fee;
-      const reasons = [
+  // Reorganizando as contas: anuidade é dinheiro que falta para a dívida.
+  const pool = eligibleCards(p, catalog).filter((c) => p.moment !== 'reorganizar' || c.annualFee === 0);
+  const scored = pool.map((card) => {
+    const pointsYear = Math.round(12 * usdMonth * ((1 - intl) * card.ptsBR + intl * card.ptsIntl));
+    const pointsValue = Math.round((pointsYear / 1000) * a.milheiro);
+    const cashbackValue = Math.round(12 * p.monthlySpend * (card.cashback ?? 0));
+    const { fee, note } = feeFor(card, p);
+    const loungeVisits = loungeVisitsFor(card, p);
+    const loungeValue = loungeVisits * a.loungeVisit;
+    const net = pointsValue + cashbackValue + loungeValue - fee;
+    const reasons: string[] = [];
+    if (pointsYear > 0) {
+      reasons.push(
         `${pointsYear.toLocaleString('pt-BR')} pontos por ano (${card.ptsBR.toLocaleString('pt-BR')} por dólar no Brasil${card.ptsIntl !== card.ptsBR ? `, ${card.ptsIntl.toLocaleString('pt-BR')} no exterior` : ''}), cerca de ${formatBRL(pointsValue)} em milhas`,
-        note,
-      ];
-      if (loungeVisits) reasons.push(`${loungeVisits} idas à sala VIP no ano (${card.loungeNote})`);
-      reasons.push(requirementText(card));
-      return { card, pointsYear, pointsValue, feePaid: fee, feeNote: note, loungeVisits, loungeValue, net, reasons };
-    })
-    .sort((x, y) => y.net - x.net);
+      );
+    }
+    if (cashbackValue > 0) reasons.push(`${((card.cashback ?? 0) * 100).toLocaleString('pt-BR')}% de volta: cerca de ${formatBRL(cashbackValue)} por ano`);
+    if (card.annualFee > 0) reasons.push(note);
+    if (loungeVisits) reasons.push(`${loungeVisits} idas à sala VIP no ano (${card.loungeNote})`);
+    if (card.securedLimit) reasons.push('Limite garantido: um valor guardado vira limite, sem risco de dívida maior que ele. Bom para reconstruir o score');
+    if (card.easyApproval) reasons.push('Costuma aprovar quem está começando ou tem score baixo');
+    reasons.push(requirementText(card));
+    return { card, pointsYear, pointsValue, cashbackValue, feePaid: fee, feeNote: note, loungeVisits, loungeValue, net, reasons };
+  });
+  // Quem está reorganizando: primeiro o que ajuda a reconstruir o crédito, depois o que devolve mais.
+  const help = (c: PremiumCard) => (p.moment === 'reorganizar' ? (c.securedLimit ? 2 : c.easyApproval ? 1 : 0) : 0);
+  return scored.sort((x, y) => help(y.card) - help(x.card) || y.net - x.net);
 }
 
 /**

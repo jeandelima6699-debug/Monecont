@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
-import { Tabs } from 'expo-router/js-tabs';
+import { BottomTabBar, Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
 import { Platform, useWindowDimensions, View } from 'react-native';
 
@@ -9,7 +9,7 @@ import { syncReminders } from '@/lib/notifications';
 import { useCloud } from '@/store/cloud';
 import { useFinance } from '@/store/useFinance';
 import type { IconName } from '@/ui/components';
-import { alpha, C, F, TAB_BAR_MAX } from '@/ui/theme';
+import { alpha, C, F, TAB_BAR_MAX, WIDE_BREAKPOINT } from '@/ui/theme';
 
 const TABS: { name: string; title: string; icon: IconName; iconOn: IconName }[] = [
   { name: 'index', title: 'Início', icon: 'home-outline', iconOn: 'home' },
@@ -41,12 +41,16 @@ export default function TabsLayout() {
   // No computador a barra não estica de ponta a ponta: fica centralizada, do tamanho de um celular.
   const { width } = useWindowDimensions();
   const barMargin = Math.max(14, (width - TAB_BAR_MAX) / 2);
+  // No computador a barra de baixo vira menu lateral fixo, que não cobre o conteúdo.
+  const wide = width >= WIDE_BREAKPOINT;
 
   const signedOut = useCloud((s) => s.status === 'signedOut');
   if (signedOut || !onboarded) return <Redirect href="/onboarding" />;
 
   return (
     <Tabs
+      // No computador o menu lateral (no layout raiz) substitui a barra de baixo.
+      tabBar={(props) => (wide ? null : <BottomTabBar {...props} />)}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: C.gold,

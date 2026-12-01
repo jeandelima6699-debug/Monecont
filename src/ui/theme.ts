@@ -74,6 +74,8 @@ export const MAX_WIDTH = 560;
 export const WIDE_BREAKPOINT = 1000;
 /** Largura máxima do conteúdo em telas que usam duas colunas no computador. */
 export const WIDE_MAX_WIDTH = 1120;
+/** Largura das telas comuns no computador: mais que o celular, sem linhas compridas demais. */
+export const DESK_MAX_WIDTH = 820;
 /** Largura máxima da barra de abas flutuante. */
 export const TAB_BAR_MAX = 600;
 /** Espaço no fim das telas para a barra de abas flutuante não cobrir o conteúdo. */

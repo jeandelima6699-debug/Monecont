@@ -5,14 +5,15 @@ import { DarkTheme, router, Stack, ThemeProvider, useSegments } from 'expo-route
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { captureInviteFromUrl } from '@/lib/invite';
 import { startCloud, useCloud } from '@/store/cloud';
 import { useFinance } from '@/store/useFinance';
 import { Celebrations } from '@/ui/Celebrations';
 import { Confetti } from '@/ui/confetti';
-import { C } from '@/ui/theme';
+import { Sidebar } from '@/ui/sidebar';
+import { C, WIDE_BREAKPOINT } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync();
 startCloud();
@@ -20,6 +21,9 @@ void captureInviteFromUrl();
 
 /** Telas que abrem sem login. */
 const PUBLIC = new Set(['onboarding', 'entrar', 'termos', 'privacidade', 'planos', 'nova-senha']);
+
+/** Telas de fluxo (abertura, login, conflito) ficam sem o menu lateral, para não ter saída no meio. */
+const NO_SIDEBAR = new Set(['onboarding', 'entrar', 'nova-senha', 'sincronizar']);
 
 const theme = {
   ...DarkTheme,
@@ -46,6 +50,10 @@ export default function RootLayout() {
   const ready = fontsLoaded && hydrated && authReady;
   const segments = useSegments();
   const first = (segments[0] as string | undefined) ?? '';
+  const onboarded = useFinance((s) => s.profile.onboarded);
+  // Computador: menu lateral fixo em todas as telas de quem já entrou (fora abertura, login e páginas públicas).
+  const desk = useWindowDimensions().width >= WIDE_BREAKPOINT;
+  const showSidebar = desk && onboarded && status !== 'signedOut' && !NO_SIDEBAR.has(first);
 
   // Conta obrigatória: sem login, só a abertura e as páginas públicas.
   useEffect(() => {
@@ -65,10 +73,15 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
-      </Stack>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
+        {showSidebar ? <Sidebar /> : null}
+        <View style={{ flex: 1 }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+          </Stack>
+        </View>
+      </View>
       <Confetti />
       <Celebrations />
     </ThemeProvider>

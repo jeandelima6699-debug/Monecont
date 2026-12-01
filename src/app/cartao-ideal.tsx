@@ -1,12 +1,40 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { averageCardSpend, CATALOG_CHECKED_AT, expectedIncome, formatBRL, formatDateBR, rankCards, type CardScore, type FinanceState } from '@/core';
+import { averageCardSpend, CATALOG_CHECKED_AT, cardMoment, expectedIncome, formatBRL, formatDateBR, rankCards, type CardMoment, type CardScore, type FinanceState } from '@/core';
 import { useToday } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
 import { Card, Chips, IconBadge, MoneyField, Pill, Row, Screen, Spread, T } from '@/ui/components';
 import { alpha, C, S, tint } from '@/ui/theme';
+
+const MOMENTS: { value: CardMoment; label: string }[] = [
+  { value: 'reorganizar', label: 'Organizando dívidas' },
+  { value: 'comecar', label: 'Começando' },
+  { value: 'crescer', label: 'Contas em dia' },
+];
+
+const MOMENT_ADVICE: Record<CardMoment, { title: string; body: string; icon: 'shield-checkmark' | 'leaf' | 'trending-up'; color: string }> = {
+  reorganizar: {
+    title: 'Agora o cartão é ferramenta, não prêmio',
+    body: 'Com dívida ou conta atrasada, anuidade e sala VIP só tiram dinheiro da solução. O melhor cartão é sem anuidade e, se der, com limite garantido: você guarda um valor, ele vira limite e cada fatura paga em dia ajuda o score a voltar.',
+    icon: 'shield-checkmark',
+    color: C.amber,
+  },
+  comecar: {
+    title: 'Primeiro passo: cartão que não custa nada',
+    body: 'Sem anuidade, com algum dinheiro de volta e fatura sempre paga inteira. Assim você constrói histórico e score; o premium vem quando a renda e o gasto fizerem a conta fechar.',
+    icon: 'leaf',
+    color: C.mint,
+  },
+  crescer: {
+    title: 'Hora de fazer o cartão trabalhar para você',
+    body: 'Com as contas em dia, comparamos todos: do sem anuidade ao premium. Só indicamos premium quando os pontos e as salas VIP pagam a anuidade com sobra.',
+    icon: 'trending-up',
+    color: C.gold,
+  },
+};
 
 const INTL = [
   { value: 0, label: 'Nada' },
@@ -52,27 +80,36 @@ export default function CartaoIdeal() {
   const [lounge, setLounge] = useState<'sim' | 'nao'>('sim');
   const [invested, setInvested] = useState(0);
   const [income, setIncome] = useState(() => incomeBand(expectedIncome(s as FinanceState, todayISO.slice(0, 7))));
+  const [moment, setMoment] = useState<CardMoment>(() => cardMoment(s as FinanceState, todayISO));
+  const advice = MOMENT_ADVICE[moment];
+  // Viagem, renda e investimento só mudam a conta do premium: perguntamos quando ele entra em jogo.
+  const details = moment === 'crescer';
 
   const ranked = useMemo(
-    () => rankCards({ monthlySpend: spend, intlShare: intl, travelsPerYear: travels, wantsLounge: lounge === 'sim', invested, income }),
-    [spend, intl, travels, lounge, invested, income],
+    () => rankCards({ monthlySpend: spend, intlShare: intl, travelsPerYear: travels, wantsLounge: lounge === 'sim', invested, income, moment }),
+    [spend, intl, travels, lounge, invested, income, moment],
   );
   const top = ranked.slice(0, 3);
-  const worthIt = top.length > 0 && top[0].net >= 0;
 
   return (
     <Screen title="Cartão ideal" back right={<Pill tone="gold" icon="diamond">Pro</Pill>}>
       <T variant="muted">
-        Comparamos os cartões premium que você consegue pedir hoje ({ranked.length}) pelo que eles devolvem para o seu jeito de gastar: pontos, salas VIP e anuidade. As contas são fixas e conferíveis.
+        Do cartão sem anuidade ao premium: comparamos os {ranked.length} que você consegue pedir hoje pelo que devolvem para o seu jeito de gastar e para o seu momento. As contas são fixas e conferíveis.
       </T>
 
       <Card style={{ gap: S.md }}>
+        <View style={{ gap: 6 }}>
+          <T variant="label">Seu momento</T>
+          <Chips options={MOMENTS} value={moment} onChange={setMoment} />
+        </View>
         <MoneyField label="Quanto você passa no cartão por mês" value={spend} onChange={setSpend} />
         {avg > 0 ? (
           <T variant="small">Pelos seus lançamentos dos últimos 3 meses: {formatBRL(avg)} por mês.</T>
         ) : (
           <T variant="small">Lance as compras no cartão e o app passa a sugerir esse valor sozinho.</T>
         )}
+        {details ? (
+        <>
         <View style={{ gap: 6 }}>
           <T variant="label">Quanto é em dólar ou no exterior?</T>
           <Chips options={INTL} value={intl} onChange={setIntl} />
@@ -101,23 +138,23 @@ export default function CartaoIdeal() {
           <Chips options={INVESTED} value={invested} onChange={setInvested} />
           <T variant="small">Cada banco pede renda, investimento nele ou um gasto mínimo, e só mostramos os cartões que você consegue pedir. Quando o requisito é investimento, o dinheiro precisa estar naquele banco.</T>
         </View>
+        </>
+        ) : null}
       </Card>
 
-      {!worthIt ? (
-        <Card style={{ gap: 6, borderWidth: 1, borderColor: alpha(C.blue, 0.5) }}>
-          <Row gap={6}>
-            <Ionicons name="bulb" size={18} color={C.blue} />
-            <T variant="bodyStrong" color={C.blue}>Hoje, cartão premium não se paga</T>
-          </Row>
-          <T variant="small">
-            Com a sua renda e o seu gasto atuais, a anuidade come o que os pontos devolvem. Um cartão sem anuidade com cashback ou pontos simples rende mais. Quando a renda ou o gasto subir, volte aqui.
-          </T>
-        </Card>
-      ) : null}
+      <Card style={{ gap: 6, borderWidth: 1, borderColor: alpha(advice.color, 0.5) }}>
+        <Row gap={6}>
+          <Ionicons name={advice.icon} size={18} color={advice.color} />
+          <T variant="bodyStrong" color={advice.color} style={{ flex: 1 }}>{advice.title}</T>
+        </Row>
+        <T variant="small">{advice.body}</T>
+        {moment === 'reorganizar' ? (
+          <T variant="small" color={C.gold} onPress={() => router.push('/score')}>Ver como subir seu score →</T>
+        ) : null}
+      </Card>
 
-      {!worthIt && top.length ? <T variant="label">Se mesmo assim quiser um premium</T> : null}
       {top.map((r, i) => (
-        <Result key={r.card.id} r={r} rank={i + 1} best={worthIt && i === 0} />
+        <Result key={r.card.id} r={r} rank={i + 1} best={i === 0} />
       ))}
 
       <Card variant="inner" style={{ gap: 6 }}>
@@ -126,7 +163,7 @@ export default function CartaoIdeal() {
           <T variant="small" color={C.blue}>Como calculamos</T>
         </Row>
         <T variant="small">
-          Pontos por dólar gasto (dólar a R$ 5,57), milheiro a R$ 18, visita à sala VIP valendo R$ 100, menos a anuidade que sobra depois da isenção. Dados conferidos em {formatDateBR(CATALOG_CHECKED_AT)}. Regras de cartão mudam: confirme no banco antes de pedir.
+          Pontos por dólar gasto (dólar a R$ 5,57), milheiro a R$ 18, cashback pelo valor mais conservador, visita à sala VIP valendo R$ 100, menos a anuidade que sobra depois da isenção. Dados conferidos em {formatDateBR(CATALOG_CHECKED_AT)}. Regras de cartão mudam: confirme no banco antes de pedir.
         </T>
         <T variant="small">É uma comparação educativa, não uma oferta. O Monecont não recebe nada dos bancos.</T>
       </Card>
@@ -136,6 +173,7 @@ export default function CartaoIdeal() {
 
 function Result({ r, rank, best }: { r: CardScore; rank: number; best: boolean }) {
   const positive = r.net >= 0;
+  const free = r.net === 0 && r.feePaid === 0;
   return (
     <Card style={[{ gap: S.sm }, best && { borderWidth: 1, borderColor: C.gold }]}>
       {best ? (
@@ -156,13 +194,19 @@ function Result({ r, rank, best }: { r: CardScore; rank: number; best: boolean }
       </Spread>
 
       <View style={{ padding: S.sm, borderRadius: 12, backgroundColor: positive ? tint.mint : tint.coral }}>
-        <T variant="small" color={positive ? C.mint : C.coral}>{positive ? 'Volta para você por ano' : 'Custa por ano, já descontado o que devolve'}</T>
-        <T variant="money" color={positive ? C.mint : C.coral} style={{ fontSize: 22, fontWeight: '700' }}>{formatBRL(Math.abs(r.net))}</T>
+        <T variant="small" color={positive ? C.mint : C.coral}>{free ? 'Custo por ano' : positive ? 'Volta para você por ano' : 'Custa por ano, já descontado o que devolve'}</T>
+        <T variant="money" color={positive ? C.mint : C.coral} style={{ fontSize: 22, fontWeight: '700' }}>{free ? 'Zero' : formatBRL(Math.abs(r.net))}</T>
       </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
-        <Stat icon="airplane" label="Pontos/ano" value={fmtInt(r.pointsYear)} sub={`≈ ${formatBRL(r.pointsValue)}`} color={C.blue} />
-        <Stat icon="cafe" label="Sala VIP" value={r.loungeVisits ? `${r.loungeVisits} visitas` : '—'} sub={r.loungeVisits ? `≈ ${formatBRL(r.loungeValue)}` : 'não entra'} color={C.mint} />
+        {r.pointsYear > 0 ? (
+          <Stat icon="airplane" label="Pontos/ano" value={fmtInt(r.pointsYear)} sub={`≈ ${formatBRL(r.pointsValue)}`} color={C.blue} />
+        ) : (
+          <Stat icon="cash" label="Volta/ano" value={r.cashbackValue ? formatBRL(r.cashbackValue) : '—'} sub={r.cashbackValue ? 'cashback' : 'sem pontos fixos'} color={C.blue} />
+        )}
+        {r.card.tier === 'basico' ? null : (
+          <Stat icon="cafe" label="Sala VIP" value={r.loungeVisits ? `${r.loungeVisits} visitas` : '—'} sub={r.loungeVisits ? `≈ ${formatBRL(r.loungeValue)}` : 'não entra'} color={C.mint} />
+        )}
         <Stat icon="card" label="Anuidade" value={r.feePaid ? formatBRL(r.feePaid) : 'Isenta'} sub={r.feeNote} color={r.feePaid ? C.amber : C.mint} />
       </View>
 
@@ -172,12 +216,12 @@ function Result({ r, rank, best }: { r: CardScore; rank: number; best: boolean }
           <T variant="small" style={{ flex: 1 }}>{reason}</T>
         </Row>
       ))}
-      <T variant="small" color={C.faint}>Programa de pontos: {r.card.program}{r.card.notes ? ` · ${r.card.notes}` : ''}</T>
+      <T variant="small" color={C.faint}>Programa: {r.card.program}{r.card.notes ? ` · ${r.card.notes}` : ''}</T>
     </Card>
   );
 }
 
-function Stat({ icon, label, value, sub, color }: { icon: 'airplane' | 'cafe' | 'card'; label: string; value: string; sub: string; color: string }) {
+function Stat({ icon, label, value, sub, color }: { icon: 'airplane' | 'cafe' | 'card' | 'cash'; label: string; value: string; sub: string; color: string }) {
   return (
     <View style={{ flex: 1, minWidth: 96, padding: S.sm, borderRadius: 12, backgroundColor: alpha(color, 0.08), gap: 2 }}>
       <Row gap={4}>

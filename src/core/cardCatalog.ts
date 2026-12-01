@@ -1,7 +1,9 @@
 import type { Cents } from './types';
 
 /**
- * Catálogo de cartões premium (Black, Infinite, Legend) para o "Cartão ideal".
+ * Catálogo do "Cartão ideal": do básico sem anuidade ao premium (Black, Infinite, Legend).
+ * O cartão certo depende do momento de vida: quem está reorganizando as contas precisa de
+ * um cartão sem anuidade (ou com limite garantido), não de sala VIP.
  *
  * É a "memória" do consultor: o cálculo determinístico usa estes números e a IA (quando o
  * chat existir) recebe esta mesma lista para explicar a escolha. Não existe API oficial de
@@ -12,6 +14,9 @@ import type { Cents } from './types';
  * - viagemblack.com.br — "TOP 20 Melhores Cartões de Crédito do Brasil (2026)", 28/08/2026
  * - passageirodeprimeira.com — "Os 10 cartões que mais acumulam pontos e milhas", out/2026
  * - cartoesdecredito.me — fatores de pontuação de Santander Unlimited e Bradesco Aeternum
+ * - idinheiro.com.br, ecarts.com.br, investidor10.com.br — cartões sem anuidade e cashback (2026)
+ * - serasa.com.br, mobills.com.br — cartões para score baixo e limite garantido (2026)
+ * Benefícios de cartão básico variam por pessoa e por promoção: usamos o valor mais conservador.
  */
 
 export const CATALOG_CHECKED_AT = '2026-12-01';
@@ -36,7 +41,15 @@ export interface PremiumCard {
   id: string;
   name: string;
   bank: string;
-  network: 'Visa Infinite' | 'Mastercard Black' | 'Mastercard World Legend' | 'Elo Diners' | 'Outra';
+  network: 'Visa Infinite' | 'Mastercard Black' | 'Mastercard World Legend' | 'Elo Diners' | 'Mastercard' | 'Visa' | 'Outra';
+  /** Básico (sem anuidade, para o dia a dia) ou premium (pontos, salas VIP). Padrão: premium. */
+  tier?: 'basico' | 'premium';
+  /** Cashback em todas as compras (fração; 0,0025 = 0,25%). */
+  cashback?: number;
+  /** Tem limite garantido: um valor investido vira limite. Ajuda a reconstruir o score. */
+  securedLimit?: boolean;
+  /** Costuma aprovar quem está começando ou tem score baixo. */
+  easyApproval?: boolean;
   /** Pontos por dólar gasto no Brasil e no exterior (valor padrão, sem promoções). */
   ptsBR: number;
   ptsIntl: number;
@@ -62,6 +75,51 @@ const R = (reais: number): Cents => Math.round(reais * 100);
 
 /** O que os bancos costumam pedir para um Black/Infinite aberto: renda a partir de R$ 10 mil. */
 export const DEFAULT_REQUIREMENT: CardRequirement = { income: R(10000) };
+
+/** Sem anuidade, sem renda mínima (passam por análise de crédito). */
+export const BASIC_CARDS: PremiumCard[] = [
+  {
+    id: 'nubank', name: 'Nubank Mastercard', bank: 'Nubank', network: 'Mastercard', tier: 'basico',
+    ptsBR: 0, ptsIntl: 0, program: 'Sem pontos (Nubank Rewards é pago à parte)', annualFee: 0,
+    lounge: 'nenhum', loungeNote: '', access: 'aberto', requires: {}, securedLimit: true,
+    notes: 'Tem limite garantido: o dinheiro guardado numa Caixinha vira limite.',
+  },
+  {
+    id: 'inter-gold', name: 'Inter Mastercard Gold', bank: 'Inter', network: 'Mastercard', tier: 'basico',
+    ptsBR: 0, ptsIntl: 0, program: 'Inter Loop (pontos viram cashback)', annualFee: 0, cashback: 0.0025,
+    lounge: 'nenhum', loungeNote: '', access: 'aberto', requires: {}, securedLimit: true,
+    notes: 'Cerca de 0,25% de volta; dá para aumentar o limite com investimento no próprio Inter.',
+  },
+  {
+    id: 'picpay', name: 'PicPay Card', bank: 'PicPay', network: 'Mastercard', tier: 'basico',
+    ptsBR: 0, ptsIntl: 0, program: 'Cashback com condições', annualFee: 0,
+    lounge: 'nenhum', loungeNote: '', access: 'aberto', requires: {}, securedLimit: true,
+    notes: 'Cashback de até 1% depende de condições do app; tem Limite Garantido.',
+  },
+  {
+    id: 'mercado-pago', name: 'Cartão Mercado Pago', bank: 'Mercado Pago', network: 'Visa', tier: 'basico',
+    ptsBR: 0, ptsIntl: 0, program: 'Vantagens no Mercado Livre', annualFee: 0,
+    lounge: 'nenhum', loungeNote: '', access: 'aberto', requires: {},
+    notes: 'Compensa mais para quem compra bastante no Mercado Livre.',
+  },
+  {
+    id: 'c6-basico', name: 'C6 Mastercard', bank: 'C6 Bank', network: 'Mastercard', tier: 'basico',
+    ptsBR: 0, ptsIntl: 0, program: 'Átomos só com condições', annualFee: 0,
+    lounge: 'nenhum', loungeNote: '', access: 'aberto', requires: {},
+  },
+  {
+    id: 'will-bank', name: 'Will Bank Mastercard', bank: 'Will Bank', network: 'Mastercard', tier: 'basico',
+    ptsBR: 0, ptsIntl: 0, program: 'Sem pontos', annualFee: 0,
+    lounge: 'nenhum', loungeNote: '', access: 'aberto', requires: {}, easyApproval: true,
+    notes: 'Costuma aprovar quem tem score baixo; limite começa pequeno e cresce com o uso.',
+  },
+  {
+    id: 'neon', name: 'Neon Visa', bank: 'Neon', network: 'Visa', tier: 'basico',
+    ptsBR: 0, ptsIntl: 0, program: 'Sem pontos', annualFee: 0,
+    lounge: 'nenhum', loungeNote: '', access: 'aberto', requires: {}, easyApproval: true,
+    notes: 'Aprovação pelo app; limite começa pequeno.',
+  },
+];
 
 export const PREMIUM_CARDS: PremiumCard[] = [
   {
@@ -216,3 +274,6 @@ export const PREMIUM_CARDS: PremiumCard[] = [
     lounge: 'ilimitado', loungeNote: 'Visa Airport Companion e Visa Infinite Privilege', access: 'convite',
   },
 ];
+
+/** Tudo que entra no "Cartão ideal". */
+export const ALL_CARDS: PremiumCard[] = [...BASIC_CARDS, ...PREMIUM_CARDS];
