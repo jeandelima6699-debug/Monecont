@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import {
   bankById,
@@ -24,7 +24,7 @@ import { BankBadge } from '@/ui/bank';
 import { ScoreRing } from '@/ui/charts';
 import { Bar, Button, Card, HeroCard, ListRow, Money, Pill, Row, Screen, SectionHeader, Spread, T } from '@/ui/components';
 import { SpendingDonut } from '@/ui/spending';
-import { C, S } from '@/ui/theme';
+import { C, S, WIDE_BREAKPOINT } from '@/ui/theme';
 
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
@@ -60,22 +60,11 @@ export default function Home() {
   const daysLeft = start.active ? start.daysLeft : st.daysLeft + 1;
   const perDay = start.active ? start.perDay : free > 0 ? Math.floor(free / Math.max(1, daysLeft)) : 0;
   const todayRatio = perDay > 0 ? start.spentToday / perDay : start.spentToday > 0 ? 1 : 0;
+  // No computador a tela é larga: duas colunas em vez de uma fila comprida.
+  const wide = useWindowDimensions().width >= WIDE_BREAKPOINT;
 
-  return (
-    <Screen>
-      <Spread style={{ marginTop: S.sm }}>
-        <View style={{ flex: 1 }}>
-          <T variant="small">{greeting}</T>
-          <T variant="title">{s.profile.name ? `Olá, ${s.profile.name}` : 'Olá'}</T>
-        </View>
-        <Row>
-          <Pill tone="gold" icon="flash">{`Nv ${o.level.level}`}</Pill>
-          <Pressable onPress={() => router.push('/ajustes')} hitSlop={10} accessibilityLabel="Ajustes" style={{ padding: 6, borderRadius: 12, backgroundColor: C.surface }}>
-            <Ionicons name="settings-outline" size={19} color={C.muted} />
-          </Pressable>
-        </Row>
-      </Spread>
-
+  const main = (
+    <>
       <HeroCard>
         <Spread>
           <T variant="small" color={C.text}>{heroLabel}</T>
@@ -154,7 +143,10 @@ export default function Home() {
       )}
 
       <SpendingDonut state={state} month={o.month} onEmpty={() => router.push('/lancar')} />
-
+    </>
+  );
+  const lists = (
+    <>
       <SectionHeader title={money.lines.length > 1 ? `Seu dinheiro em ${money.lines.length} contas` : 'Seu dinheiro'} action="+ conta" onAction={() => router.push('/conta-bancaria')} />
       <Card>
         <Money value={money.total} big color={money.total < 0 ? C.coral : C.text} />
@@ -224,7 +216,10 @@ export default function Home() {
           </Spread>
         </Card>
       )}
-
+    </>
+  );
+  const extras = (
+    <>
       {insight && (
         <Card variant="insight" onPress={() => router.push((insight.action?.route ?? '/consultor') as Href)}>
           <Spread>
@@ -243,31 +238,64 @@ export default function Home() {
         </Card>
         {mission && (
           <Card onPress={() => router.push('/metas')} style={{ flex: 1.4, justifyContent: 'space-between' }}>
-            <Spread>
-              <T variant="small">Missão da semana</T>
-              <Pill tone={mission.done ? 'mint' : 'gold'}>{mission.done ? 'feita' : `+${mission.xp} XP`}</Pill>
-            </Spread>
+            <T variant="small" numberOfLines={1}>Missão da semana</T>
             <T variant="bodyStrong" numberOfLines={2}>{mission.title}</T>
-            <Bar value={mission.current / mission.target} color={C.gold} />
+            <Row>
+              <Bar value={mission.current / mission.target} color={C.gold} style={{ flex: 1 }} />
+              <Pill tone={mission.done ? 'mint' : 'gold'}>{mission.done ? 'feita' : `+${mission.xp} XP`}</Pill>
+            </Row>
           </Card>
         )}
       </Row>
 
-      <Row gap={S.sm}>
+      <Row gap={S.sm} style={{ alignItems: 'stretch' }}>
         <Shortcut icon="list" label="Extrato" href="/extrato" />
         <Shortcut icon="repeat" label="Fixas" href="/fixas" />
         <Shortcut icon="card" label="Cartões" href="/cartoes" />
         <Shortcut icon="calculator" label="Posso comprar?" href="/simulador" />
       </Row>
+    </>
+  );
+
+  return (
+    <Screen wide={wide}>
+      <Spread style={{ marginTop: S.sm }}>
+        <View style={{ flex: 1 }}>
+          <T variant="small">{greeting}</T>
+          <T variant="title">{s.profile.name ? `Olá, ${s.profile.name}` : 'Olá'}</T>
+        </View>
+        <Row>
+          <Pill tone="gold" icon="flash">{`Nv ${o.level.level}`}</Pill>
+          <Pressable onPress={() => router.push('/ajustes')} hitSlop={10} accessibilityLabel="Ajustes" style={{ padding: 6, borderRadius: 12, backgroundColor: C.surface }}>
+            <Ionicons name="settings-outline" size={19} color={C.muted} />
+          </Pressable>
+        </Row>
+      </Spread>
+
+      {wide ? (
+        <View style={{ flexDirection: 'row', gap: S.lg, alignItems: 'flex-start' }}>
+          <View style={{ flex: 1.1, gap: S.md }}>{main}</View>
+          <View style={{ flex: 1, gap: S.md }}>
+            {lists}
+            {extras}
+          </View>
+        </View>
+      ) : (
+        <>
+          {main}
+          {lists}
+          {extras}
+        </>
+      )}
     </Screen>
   );
 }
 
 function Shortcut({ icon, label, href }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; href: Href }) {
   return (
-    <Card onPress={() => router.push(href)} style={{ flex: 1, alignItems: 'center', paddingVertical: S.md, paddingHorizontal: S.xs, gap: 6 }}>
+    <Card onPress={() => router.push(href)} style={{ flex: 1, flexBasis: 0, alignItems: 'center', justifyContent: 'flex-start', paddingVertical: S.md, paddingHorizontal: S.xs, gap: 6 }}>
       <Ionicons name={icon} size={20} color={C.gold} />
-      <T variant="small" color={C.text} style={{ textAlign: 'center' }} numberOfLines={1}>
+      <T variant="small" color={C.text} style={{ textAlign: 'center' }} numberOfLines={2}>
         {label}
       </T>
     </Card>

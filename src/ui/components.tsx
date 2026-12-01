@@ -22,7 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { formatBRL, parseMoney } from '@/core';
-import { alpha, C, F, MAX_WIDTH, R, S, TAB_SPACE, tint, toneColor, type Tone } from './theme';
+import { alpha, C, F, MAX_WIDTH, R, S, TAB_SPACE, tint, toneColor, WIDE_MAX_WIDTH, type Tone } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -60,8 +60,11 @@ export function Screen({
   back,
   right,
   scroll = true,
+  wide,
 }: {
   children: ReactNode;
+  /** Tela larga (computador): o conteúdo pode passar da largura de celular. */
+  wide?: boolean;
   title?: string;
   subtitle?: string;
   back?: boolean;
@@ -104,6 +107,7 @@ export function Screen({
     <Animated.View
       style={[
         styles.content,
+        wide && { maxWidth: WIDE_MAX_WIDTH },
         { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] },
       ]}>
       {header}
@@ -115,7 +119,7 @@ export function Screen({
   const barOpacity = scrollY.interpolate({ inputRange: [36, 72], outputRange: [0, 1], extrapolate: 'clamp' });
   const topBar = title ? (
     <Animated.View pointerEvents={compact ? 'auto' : 'none'} style={[styles.topBar, { opacity: barOpacity }]}>
-      <View style={styles.topBarInner}>
+      <View style={[styles.topBarInner, wide && { maxWidth: WIDE_MAX_WIDTH + S.lg * 2 }]}>
         {back ? backButton : <View style={{ width: 4 }} />}
         <T variant="h3" numberOfLines={1} style={{ flex: 1 }}>
           {title}
@@ -180,11 +184,28 @@ export function Card({
   return <View style={v}>{children}</View>;
 }
 
+// Props que dizem onde o cartão fica na linha. Vão para o Pressable de fora;
+// sem isso um cartão tocável com flex: 1 encolhia até o tamanho do texto.
+const OUTER_KEYS = [
+  'flex', 'flexGrow', 'flexShrink', 'flexBasis', 'width', 'minWidth', 'maxWidth',
+  'alignSelf', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight',
+  'marginHorizontal', 'marginVertical',
+] as const;
+
 function PressableCard({ style, onPress, children }: { style: StyleProp<ViewStyle>; onPress: () => void; children: ReactNode }) {
   const { scale, pressIn, pressOut } = useSpringPress(0.98);
+  const flat = StyleSheet.flatten(style) ?? {};
+  const outer: ViewStyle = {};
+  const inner: ViewStyle = { ...flat };
+  for (const k of OUTER_KEYS) {
+    if (flat[k] !== undefined) {
+      (outer as Record<string, unknown>)[k] = flat[k];
+      delete (inner as Record<string, unknown>)[k];
+    }
+  }
   return (
-    <Pressable onPress={onPress} onPressIn={pressIn} onPressOut={pressOut}>
-      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
+    <Pressable accessibilityRole="button" onPress={onPress} onPressIn={pressIn} onPressOut={pressOut} style={outer}>
+      <Animated.View style={[inner, { flexGrow: 1, transform: [{ scale }] }]}>{children}</Animated.View>
     </Pressable>
   );
 }

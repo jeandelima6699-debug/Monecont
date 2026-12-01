@@ -2,14 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 
 import { listPayments, today } from '@/core';
 import { syncReminders } from '@/lib/notifications';
 import { useCloud } from '@/store/cloud';
 import { useFinance } from '@/store/useFinance';
 import type { IconName } from '@/ui/components';
-import { alpha, C, F } from '@/ui/theme';
+import { alpha, C, F, TAB_BAR_MAX } from '@/ui/theme';
 
 const TABS: { name: string; title: string; icon: IconName; iconOn: IconName }[] = [
   { name: 'index', title: 'Início', icon: 'home-outline', iconOn: 'home' },
@@ -38,6 +38,10 @@ export default function TabsLayout() {
     syncReminders(payments);
   }, [onboarded, paymentsKey]);
 
+  // No computador a barra não estica de ponta a ponta: fica centralizada, do tamanho de um celular.
+  const { width } = useWindowDimensions();
+  const barMargin = Math.max(14, (width - TAB_BAR_MAX) / 2);
+
   const signedOut = useCloud((s) => s.status === 'signedOut');
   if (signedOut || !onboarded) return <Redirect href="/onboarding" />;
 
@@ -52,7 +56,7 @@ export default function TabsLayout() {
           position: 'absolute',
           left: 0,
           right: 0,
-          marginHorizontal: 14,
+          marginHorizontal: barMargin,
           bottom: Platform.OS === 'web' ? 14 : 22,
           height: 68,
           paddingTop: 8,
@@ -70,6 +74,7 @@ export default function TabsLayout() {
           elevation: 12,
         },
         tabBarLabelStyle: { fontFamily: F.bodyMedium, fontSize: 11 },
+        tabBarLabelPosition: 'below-icon',
         sceneStyle: { backgroundColor: C.bg },
       }}>
       {TABS.map((t) =>

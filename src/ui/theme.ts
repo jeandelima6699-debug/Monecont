@@ -70,5 +70,11 @@ export const F = {
 export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
 export const R = { sm: 10, md: 14, lg: 20, xl: 26, pill: 999 } as const;
 export const MAX_WIDTH = 560;
+/** Largura a partir da qual a tela é tratada como computador (duas colunas no Início). */
+export const WIDE_BREAKPOINT = 1000;
+/** Largura máxima do conteúdo em telas que usam duas colunas no computador. */
+export const WIDE_MAX_WIDTH = 1120;
+/** Largura máxima da barra de abas flutuante. */
+export const TAB_BAR_MAX = 600;
 /** Espaço no fim das telas para a barra de abas flutuante não cobrir o conteúdo. */
 export const TAB_SPACE = 112;
