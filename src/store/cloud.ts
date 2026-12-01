@@ -31,6 +31,9 @@ interface CloudState {
   status: AuthStatus;
   userId?: string;
   email?: string;
+  /** Nome completo e apelido informados ao criar a conta (metadados do login). */
+  fullName?: string;
+  nickname?: string;
   /** Entrou pelo link de "esqueci a senha": precisa escolher uma senha nova. */
   recovering: boolean;
   sync: SyncStatus;
@@ -237,11 +240,19 @@ export function startCloud() {
     if (event === 'PASSWORD_RECOVERY') useCloud.setState({ recovering: true });
     if (!user) {
       ready = false;
-      useCloud.setState({ status: 'signedOut', userId: undefined, email: undefined, sync: 'idle', conflict: null, firstSyncDone: false });
+      useCloud.setState({ status: 'signedOut', userId: undefined, email: undefined, fullName: undefined, nickname: undefined, sync: 'idle', conflict: null, firstSyncDone: false });
       return;
     }
     const changed = useCloud.getState().userId !== user.id;
-    useCloud.setState({ status: 'signedIn', userId: user.id, email: user.email, ...(changed ? { firstSyncDone: false } : {}) });
+    const meta = (user.user_metadata ?? {}) as { full_name?: unknown; nickname?: unknown };
+    useCloud.setState({
+      status: 'signedIn',
+      userId: user.id,
+      email: user.email,
+      fullName: typeof meta.full_name === 'string' ? meta.full_name : undefined,
+      nickname: typeof meta.nickname === 'string' ? meta.nickname : undefined,
+      ...(changed ? { firstSyncDone: false } : {}),
+    });
     // Fora do callback: o Supabase pede para não chamar o banco dentro dele.
     if (changed) setTimeout(() => void syncOnce(user.id, { allowAsk: true }), 0);
   });

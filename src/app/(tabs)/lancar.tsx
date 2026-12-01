@@ -7,6 +7,7 @@ import { addDays, balanceSince, categorize, dayOf, formatBRL, formatDateBR, invo
 import { useToday } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
 import { Button, Card, Chips, Field, MoneyField, Row, Screen, T, tap, type IconName } from '@/ui/components';
+import { fireConfetti } from '@/ui/confetti';
 import { C, S, tint } from '@/ui/theme';
 
 type Kind = 'despesa' | 'receita';
@@ -82,6 +83,8 @@ export default function Lancar() {
       inOpeningBalance: beforeBalance && alreadyInBalance,
     });
     tap('success');
+    // Entrou dinheiro: confete verde.
+    if (kind === 'receita' && !(beforeBalance && alreadyInBalance)) fireConfetti();
     const whenLabel = date === todayISO ? 'hoje' : `em ${formatDateBR(date).slice(0, 5)}`;
     setSavedMsg(
       installments > 1 && isCard

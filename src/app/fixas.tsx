@@ -1,14 +1,20 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 
 import { categoryById, expectedIncome, fixedExpenses, formatBRL, monthOf, priceIncrease, type FinanceState } from '@/core';
 import { useToday } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
-import { Bar, Button, Card, Empty, ListRow, Money, Pill, Row, Screen, SectionHeader, Spread, T, type IconName } from '@/ui/components';
+import { Bar, Button, Card, Chips, Empty, ListRow, Money, Pill, Row, Screen, SectionHeader, Spread, T, type IconName } from '@/ui/components';
 import { C } from '@/ui/theme';
 
 export default function Fixas() {
   const s = useFinance();
   const todayISO = useToday();
+  const params = useLocalSearchParams<{ filtro?: string }>();
+  const [view, setView] = useState<'todas' | 'assinaturas'>(params.filtro === 'assinaturas' ? 'assinaturas' : 'todas');
+  const subs = s.recurrences.filter((r) => r.kind === 'despesa' && r.categoryId === 'assinaturas').sort((a, b) => a.amount - b.amount);
+  const subsActive = subs.filter((r) => r.active);
+  const subsMonth = Math.abs(subsActive.reduce((a, r) => a + r.amount, 0));
   const income = expectedIncome(s as FinanceState, monthOf(todayISO));
   const fixed = fixedExpenses(s as FinanceState);
   const expenses = s.recurrences.filter((r) => r.kind === 'despesa').sort((a, b) => a.amount - b.amount);
@@ -27,7 +33,10 @@ export default function Fixas() {
         title={r.name}
         subtitle={
           <Row>
-            <T variant="small">Dia {r.dayOfMonth}{r.variable ? ' · valor médio' : ''}{r.cardId ? ' · no cartão' : ''}</T>
+            <T variant="small">
+              Dia {r.dayOfMonth}{r.variable ? ' · valor médio' : ''}{r.cardId ? ' · no cartão' : ''}
+              {view === 'assinaturas' && r.active ? ` · ${formatBRL(Math.abs(r.amount) * 12)}/ano` : ''}
+            </T>
             {!r.active && <Pill tone="coral">pausada</Pill>}
             {inc && <Pill tone="coral">{`+${Math.round(inc.pct * 100)}%`}</Pill>}
           </Row>
@@ -38,8 +47,47 @@ export default function Fixas() {
     );
   };
 
+  const chips = subs.length ? (
+    <Chips
+      options={[
+        { value: 'todas', label: 'Todas' },
+        { value: 'assinaturas', label: `Assinaturas (${subs.length})` },
+      ]}
+      value={view}
+      onChange={setView}
+    />
+  ) : null;
+
+  if (view === 'assinaturas') {
+    return (
+      <Screen title="Assinaturas" subtitle="Streaming, apps, clubes e serviços" back>
+        {chips}
+        <Card>
+          <Spread>
+            <T variant="muted">Por mês</T>
+            <Money value={subsMonth} />
+          </Spread>
+          <Spread>
+            <T variant="muted">Por ano</T>
+            <Money value={subsMonth * 12} color={C.amber} />
+          </Spread>
+          <T variant="small">
+            Pergunte de cada uma: usei nos últimos 30 dias? Se não, cancele no app ou site do serviço e depois toque nela aqui para pausar ou apagar.
+          </T>
+        </Card>
+        {subs.length ? (
+          <Card>{subs.map(row)}</Card>
+        ) : (
+          <Empty icon="tv" title="Nenhuma assinatura" body="Cadastre streaming, apps e clubes como despesa fixa na categoria Assinaturas." />
+        )}
+        <Button label="Adicionar assinatura" icon="add" onPress={() => router.push({ pathname: '/fixa-form', params: { categoria: 'assinaturas' } })} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen title="Fixas" subtitle="Despesas e receitas que se repetem" back>
+      {chips}
       <Card>
         <Spread>
           <T variant="muted">Custo de vida fixo</T>

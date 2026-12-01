@@ -6,14 +6,14 @@ import { useFinance } from '@/store/useFinance';
 import { Button, Card, Chips, Field, MoneyField, Screen, T, type IconName } from '@/ui/components';
 
 export default function FixaForm() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, categoria } = useLocalSearchParams<{ id?: string; categoria?: string }>();
   const s = useFinance();
   const r = id ? s.recurrences.find((x) => x.id === id) : undefined;
   const [kind, setKind] = useState<RecurrenceKind>(r?.kind ?? 'despesa');
   const [name, setName] = useState(r?.name ?? '');
   const [amount, setAmount] = useState(r ? Math.abs(r.amount) : 0);
   const [day, setDay] = useState(String(r?.dayOfMonth ?? 10));
-  const [categoryId, setCategoryId] = useState(r?.categoryId ?? (kind === 'receita' ? 'salario' : 'moradia'));
+  const [categoryId, setCategoryId] = useState(r?.categoryId ?? categoria ?? (kind === 'receita' ? 'salario' : 'moradia'));
   const [variable, setVariable] = useState(r?.variable ?? false);
   const [source, setSource] = useState(r?.cardId ? `card:${r.cardId}` : `acc:${r?.accountId ?? s.accounts[0]?.id ?? ''}`);
   const [reminder, setReminder] = useState(r?.reminderDaysBefore ?? 2);

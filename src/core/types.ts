@@ -16,7 +16,10 @@ export type Objective = 'sair_dividas' | 'reserva' | 'comprar' | 'investir' | 'c
 export type BudgetMode = 'simples' | 'envelopes' | 'base_zero';
 
 export interface Profile {
+  /** Como a pessoa quer ser chamada (apelido). É o nome que aparece no app. */
   name: string;
+  /** Nome completo, pedido ao criar a conta. */
+  fullName?: string;
   objective: Objective;
   budgetMode: BudgetMode;
   onboarded: boolean;
@@ -185,8 +188,21 @@ export interface ImportRecord {
   periodEnd?: ISODate;
 }
 
+export type Medal = 'ouro' | 'prata' | 'bronze';
+
+/** Desafio de 30 dias que a pessoa começou. */
+export interface ChallengeRun {
+  id: string;
+  startedAt: ISODate;
+  /** Preenchido quando os 30 dias acabam e o broche é entregue. */
+  finishedAt?: ISODate;
+  medal?: Medal | null;
+}
+
 export interface Progress {
   xp: number;
+  /** Desafios de 30 dias (em andamento e terminados). */
+  challenges?: ChallengeRun[];
   /** Missões concluídas: `${missionId}@${weekKey}`. */
   completedMissions: string[];
   achievements: { id: string; unlockedAt: ISODate }[];

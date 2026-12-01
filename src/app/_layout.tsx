@@ -7,13 +7,16 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 
+import { captureInviteFromUrl } from '@/lib/invite';
 import { startCloud, useCloud } from '@/store/cloud';
 import { useFinance } from '@/store/useFinance';
 import { Celebrations } from '@/ui/Celebrations';
+import { Confetti } from '@/ui/confetti';
 import { C } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync();
 startCloud();
+void captureInviteFromUrl();
 
 /** Telas que abrem sem login. */
 const PUBLIC = new Set(['onboarding', 'entrar', 'termos', 'privacidade', 'planos', 'nova-senha']);
@@ -66,6 +69,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
       </Stack>
+      <Confetti />
       <Celebrations />
     </ThemeProvider>
   );

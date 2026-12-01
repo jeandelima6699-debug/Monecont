@@ -99,7 +99,7 @@ export default function Metas() {
         </Card>
       )}
 
-      <SectionHeader title="Conquistas" />
+      <SectionHeader title="Conquistas" action="Broches e desafios" onAction={() => router.push('/perfil')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
         {ACHIEVEMENTS.map((a) => {
           const on = unlocked.has(a.id);

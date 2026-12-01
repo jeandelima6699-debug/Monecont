@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { clearInvite, pendingInvite } from '@/lib/invite';
 import { authErrorMessage, siteUrl, supabase } from '@/lib/supabase';
 import { Button, Card, Chips, Field, IconBadge, Row, Screen, T } from '@/ui/components';
 import { C, S } from '@/ui/theme';
@@ -13,6 +14,13 @@ const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e.trim())
 export default function Entrar() {
   const params = useLocalSearchParams<{ modo?: Mode }>();
   const [mode, setMode] = useState<Mode>(params.modo === 'entrar' ? 'entrar' : 'criar');
+  const [invite, setInvite] = useState<string | null>(null);
+  useEffect(() => {
+    void pendingInvite().then(setInvite);
+  }, []);
+  const [fullName, setFullName] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [nickTouched, setNickTouched] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [accepted, setAccepted] = useState(false);
@@ -20,8 +28,16 @@ export default function Entrar() {
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
 
   const passwordOk = password.length >= 8;
+  const fullNameOk = fullName.trim().split(/\s+/).length >= 2;
+  // O apelido acompanha o primeiro nome até a pessoa mexer nele.
+  const changeFullName = (v: string) => {
+    setFullName(v);
+    if (!nickTouched) setNickname(v.trim().split(/\s+/)[0] ?? '');
+  };
   const canSubmit =
-    !busy && validEmail(email) && (mode === 'esqueci' || (passwordOk && (mode === 'entrar' || accepted)));
+    !busy &&
+    validEmail(email) &&
+    (mode === 'esqueci' || (passwordOk && (mode === 'entrar' || (accepted && fullNameOk && nickname.trim().length > 0))));
 
   const submit = async () => {
     if (!supabase || !canSubmit) return;
@@ -33,9 +49,17 @@ export default function Entrar() {
         const { data, error } = await supabase.auth.signUp({
           email: mail,
           password,
-          options: { emailRedirectTo: siteUrl('/') },
+          options: {
+            emailRedirectTo: siteUrl('/'),
+            data: {
+              full_name: fullName.trim().replace(/\s+/g, ' '),
+              nickname: nickname.trim(),
+              ...(invite ? { referred_by: invite } : {}),
+            },
+          },
         });
         if (error) throw error;
+        if (invite) void clearInvite();
         // Com confirmação de e-mail ligada, a sessão só existe depois do link.
         if (!data.session) {
           setMsg({ ok: true, text: `Enviamos um link para ${mail}. Abra o e-mail, toque no link e depois entre aqui com a sua senha.` });
@@ -75,6 +99,41 @@ export default function Entrar() {
             setMsg(null);
           }}
         />
+      )}
+
+      {mode === 'criar' && invite ? (
+        <Card variant="inner">
+          <Row gap={S.sm}>
+            <IconBadge icon="gift" color={C.gold} size={26} />
+            <T variant="small" style={{ flex: 1 }}>Você chegou pelo convite de um amigo. Quando o Pro abrir, vocês dois ganham 1 mês grátis.</T>
+          </Row>
+        </Card>
+      ) : null}
+
+      {mode === 'criar' && (
+        <Card>
+          <Field
+            label="Nome completo"
+            value={fullName}
+            onChangeText={changeFullName}
+            placeholder="Ex.: Maria Souza Lima"
+            autoCapitalize="words"
+            autoComplete="name"
+            textContentType="name"
+            hint={fullName.trim() && !fullNameOk ? 'Escreva nome e sobrenome.' : undefined}
+          />
+          <Field
+            label="Como quer ser chamado?"
+            value={nickname}
+            onChangeText={(v) => {
+              setNickTouched(true);
+              setNickname(v);
+            }}
+            placeholder="Ex.: Mari"
+            autoCapitalize="words"
+            hint="É assim que o app vai falar com você."
+          />
+        </Card>
       )}
 
       <Card>

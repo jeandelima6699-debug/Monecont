@@ -124,6 +124,18 @@ export default function Consultor() {
         )}
       </Card>
 
+      <Card variant="inner" style={{ borderWidth: 1, borderColor: C.gold }}>
+        <Row gap={S.md}>
+          <IconBadge icon="card" color={C.gold} />
+          <View style={{ flex: 1 }}>
+            <T variant="bodyStrong">Qual cartão combina com você?</T>
+            <T variant="small">Compara cartões premium pelo seu gasto: milhas, sala VIP e anuidade. Mostra quanto cada um devolve por ano.</T>
+          </View>
+          <Pill tone="gold" icon="diamond">Pro</Pill>
+        </Row>
+        <Button label="Ver meu cartão ideal" onPress={() => router.push('/cartao-ideal')} />
+      </Card>
+
       <Card variant="inner">
         <Row gap={S.md}>
           <IconBadge icon="calculator" color={C.blue} />

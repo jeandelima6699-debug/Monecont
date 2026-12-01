@@ -22,3 +22,8 @@ export * from './import/dedup';
 export * from './import/pipeline';
 export * from './import/pdfText';
 export * from './statement';
+export * from './plans';
+export * from './cardCatalog';
+export * from './cardAdvisor';
+export * from './challenges';
+export * from './rewards';

@@ -29,7 +29,7 @@ export function Celebrations() {
           <Text style={styles.title}>{current.title}</Text>
           <Text style={styles.body}>{current.body}</Text>
         </View>
-        <Text style={styles.xp}>+{current.xp} XP</Text>
+        {current.xp > 0 ? <Text style={styles.xp}>+{current.xp} XP</Text> : null}
       </Pressable>
     </View>
   );

@@ -141,7 +141,7 @@ export function generateInsights(state: FinanceState, todayISO: ISODate): Insigh
       tag: 'Assinaturas',
       title: `${subs.length} assinaturas somam ${formatBRL(total)}/mês`,
       body: `São ${formatBRL(total * 12)} por ano. Cancelar a que você menos usa é dinheiro de volta todo mês.`,
-      action: { label: 'Revisar', route: '/fixas' },
+      action: { label: 'Revisar assinaturas', route: '/fixas?filtro=assinaturas' },
     });
   }
 

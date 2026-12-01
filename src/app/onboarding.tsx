@@ -139,12 +139,16 @@ export default function Onboarding() {
   const completeOnboarding = useFinance((s) => s.completeOnboarding);
   const restoreBackup = useFinance((s) => s.restoreBackup);
   const cloud = useCloud((s) => s.status);
+  const signupNickname = useCloud((s) => s.nickname);
+  const signupFullName = useCloud((s) => s.fullName);
   const needsAccount = cloud === "signedOut";
   const nextKey = useRef(1);
   const key = () => nextKey.current++;
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
+  // Quem criou a conta já disse o nome: não pergunta de novo.
+  const knownName = !name && signupNickname ? signupNickname : "";
   const [objective, setObjective] = useState<Objective | null>(null);
   const [incomeMode, setIncomeMode] = useState<"fixa" | "varia">("fixa");
   const [income, setIncome] = useState(0);
@@ -166,7 +170,8 @@ export default function Onboarding() {
 
   const finish = (next: "/") => {
     completeOnboarding({
-      name: name.trim(),
+      name: (name || knownName).trim(),
+      fullName: signupFullName,
       objective: objective ?? "controle",
       accounts: accounts.map((a) => ({
         name: a.name.trim() || bankById(a.bank)?.name || "Conta corrente",
@@ -387,13 +392,19 @@ export default function Onboarding() {
           Tudo no app se ajusta a isso: conselhos, plano do mês e missões. Dá
           para mudar depois.
         </T>
-        <Field
-          label="Como quer ser chamado?"
-          value={name}
-          onChangeText={setName}
-          placeholder="Seu nome"
-          autoCapitalize="words"
-        />
+        {knownName ? (
+          <T variant="small">
+            {`Vou te chamar de ${knownName}. Dá para mudar em Ajustes.`}
+          </T>
+        ) : (
+          <Field
+            label="Como quer ser chamado?"
+            value={name}
+            onChangeText={setName}
+            placeholder="Seu nome"
+            autoCapitalize="words"
+          />
+        )}
         <View style={{ gap: S.sm }}>
           {OBJECTIVES.map((o) => {
             const on = objective === o.id;

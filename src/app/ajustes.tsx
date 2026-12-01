@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform } from 'react-native';
@@ -15,7 +16,20 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 export default function Ajustes() {
   const s = useFinance();
-  const [name, setName] = useState(s.profile.name);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [name, setName] = useState('');
+  const [fullName, setFullName] = useState('');
+  const openProfile = () => {
+    setName(s.profile.name);
+    setFullName(s.profile.fullName ?? '');
+    setEditingProfile(true);
+  };
+  const saveProfile = () => {
+    useFinance.setState((st) => ({
+      profile: { ...st.profile, name: name.trim() || st.profile.name, fullName: fullName.trim().replace(/\s+/g, ' ') || undefined },
+    }));
+    setEditingProfile(false);
+  };
   const [confirmReset, setConfirmReset] = useState(false);
   const inCloud = useCloud((c) => c.status === 'signedIn');
   const money = moneyOverview(s as FinanceState);
@@ -47,8 +61,40 @@ export default function Ajustes() {
 
   return (
     <Screen title="Ajustes" back>
-      <Card>
-        <Field label="Seu nome" value={name} onChangeText={setName} onBlur={() => useFinance.setState((st) => ({ profile: { ...st.profile, name: name.trim() } }))} />
+      <SectionHeader title="Seu perfil" />
+      {editingProfile ? (
+        <Card>
+          <Field label="Nome completo" value={fullName} onChangeText={setFullName} placeholder="Nome e sobrenome" autoCapitalize="words" autoComplete="name" />
+          <Field label="Como quer ser chamado?" value={name} onChangeText={setName} autoCapitalize="words" hint="É assim que o app fala com você." />
+          <Button label="Salvar" onPress={saveProfile} />
+          <Button label="Cancelar" variant="ghost" onPress={() => setEditingProfile(false)} />
+        </Card>
+      ) : (
+        <Card onPress={openProfile}>
+          <ListRow
+            last
+            icon="person"
+            iconColor={C.blue}
+            title={s.profile.fullName || s.profile.name || 'Seu nome'}
+            subtitle={
+              s.profile.fullName
+                ? `Chamado de ${s.profile.name || '—'} · toque para editar`
+                : 'Adicione seu nome completo · toque para editar'
+            }
+            right={<T variant="small" color={C.gold}>Editar</T>}
+          />
+        </Card>
+      )}
+
+      <Card onPress={() => router.push('/perfil')}>
+        <ListRow
+          last
+          icon="ribbon"
+          iconColor={C.gold}
+          title="Broches, desafios e convites"
+          subtitle="Suas conquistas e os dias de Pro que você ganhou"
+          right={<Ionicons name="chevron-forward" size={18} color={C.faint} />}
+        />
       </Card>
 
       <AccountCard />
@@ -110,7 +156,6 @@ export default function Ajustes() {
               onPress={() => {
                 s.restoreBackup(pendingRestore.state);
                 setPendingRestore(null);
-                setName(pendingRestore.state.profile.name);
                 setBackupMsg({ text: 'Backup restaurado.' });
                 router.replace(pendingRestore.state.profile.onboarded ? '/' : '/onboarding');
               }}

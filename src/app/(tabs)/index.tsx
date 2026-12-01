@@ -265,7 +265,9 @@ export default function Home() {
           <T variant="title">{s.profile.name ? `Olá, ${s.profile.name}` : 'Olá'}</T>
         </View>
         <Row>
-          <Pill tone="gold" icon="flash">{`Nv ${o.level.level}`}</Pill>
+          <Pressable onPress={() => router.push('/perfil')} hitSlop={8} accessibilityLabel="Seu perfil">
+            <Pill tone="gold" icon="flash">{`Nv ${o.level.level}`}</Pill>
+          </Pressable>
           <Pressable onPress={() => router.push('/ajustes')} hitSlop={10} accessibilityLabel="Ajustes" style={{ padding: 6, borderRadius: 12, backgroundColor: C.surface }}>
             <Ionicons name="settings-outline" size={19} color={C.muted} />
           </Pressable>

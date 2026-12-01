@@ -52,3 +52,18 @@ end $$;
 
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- Convites: quantos amigos criaram a conta com o seu link e confirmaram o e-mail.
+-- O código do convite são as 8 primeiras letras do id da conta (sem hífen), guardado em
+-- raw_user_meta_data.referred_by ao criar a conta. Só devolve um número, nunca quem são.
+create or replace function public.referral_count() returns integer
+language sql stable security definer set search_path = '' as $$
+  select count(*)::int
+  from auth.users u
+  where u.raw_user_meta_data->>'referred_by' = left(replace((select auth.uid())::text, '-', ''), 8)
+    and u.email_confirmed_at is not null
+    and u.id <> (select auth.uid());
+$$;
+
+revoke all on function public.referral_count() from public, anon;
+grant execute on function public.referral_count() to authenticated;

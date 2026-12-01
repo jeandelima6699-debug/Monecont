@@ -4,6 +4,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import {
   applyImport as applyImportCore,
+  challengesToFinish,
+  MEDAL_XP,
   bestRecurrenceFor,
   createPlanForPurchase,
   dateInMonth,
@@ -71,6 +73,7 @@ interface Actions {
 
   completeOnboarding: (args: {
     name: string;
+    fullName?: string;
     objective: Objective;
     accounts: Omit<Account, 'id'>[];
     cards: Omit<Card, 'id' | 'paidInvoices'>[];
@@ -112,8 +115,12 @@ interface Actions {
 
   applyImport: (preview: ImportPreview, accepted: RecurrenceSuggestion[]) => void;
   completeMission: (id: string, xp: number, title: string) => void;
-  /** Confere conquistas novas e comemora. */
+  /** Confere conquistas novas (e broches de desafios que terminaram) e comemora. */
   checkAchievements: () => void;
+  /** Começa um desafio de 30 dias (se ele não estiver em andamento). */
+  startChallenge: (id: string) => void;
+  /** Desiste de um desafio em andamento, sem penalidade. */
+  stopChallenge: (id: string) => void;
 }
 
 export type FinanceStore = FinanceState & Actions;
@@ -143,7 +150,7 @@ export const useFinance = create<FinanceStore>()(
       celebrations: [],
       dismissCelebration: () => set((s) => ({ celebrations: s.celebrations.slice(1) })),
 
-      completeOnboarding: ({ name, objective, accounts, cards, income }) =>
+      completeOnboarding: ({ name, fullName, objective, accounts, cards, income }) =>
         set((s) => {
           const accs = accounts.map((a) => ({ ...a, id: newId() }));
           const salary: Recurrence[] =
@@ -163,7 +170,7 @@ export const useFinance = create<FinanceStore>()(
                 ]
               : [];
           return {
-            profile: { ...s.profile, name, objective, onboarded: true, createdAt: today() },
+            profile: { ...s.profile, name, fullName: fullName || s.profile.fullName, objective, onboarded: true, createdAt: today() },
             accounts: accs,
             cards: cards.map((c) => ({ ...c, id: newId(), paidInvoices: [] })),
             recurrences: [...s.recurrences, ...salary],
@@ -437,7 +444,40 @@ export const useFinance = create<FinanceStore>()(
           };
         }),
 
+      startChallenge: (id) =>
+        set((s) => {
+          const runs = s.progress.challenges ?? [];
+          if (runs.some((r) => r.id === id && !r.finishedAt)) return {};
+          return { progress: { ...s.progress, challenges: [...runs, { id, startedAt: today() }] } };
+        }),
+      stopChallenge: (id) =>
+        set((s) => ({ progress: { ...s.progress, challenges: (s.progress.challenges ?? []).filter((r) => r.id !== id || !!r.finishedAt) } })),
+
       checkAchievements: () => {
+        const s0 = get();
+        // Desafios que terminaram viram broche (ou só fecham, sem medalha e sem bronca).
+        const done = challengesToFinish(s0, s0.progress.challenges ?? [], today());
+        if (done.length) {
+          const xp = done.reduce((a, d) => a + (d.medal ? MEDAL_XP[d.medal] : 0), 0);
+          set({
+            progress: {
+              ...s0.progress,
+              xp: s0.progress.xp + xp,
+              challenges: (s0.progress.challenges ?? []).map((r) => {
+                const d = done.find((x) => x.run === r);
+                return d ? { ...r, finishedAt: today(), medal: d.medal } : r;
+              }),
+            },
+            celebrations: [
+              ...s0.celebrations,
+              ...done.map((d) =>
+                d.medal
+                  ? { title: `Broche de ${d.medal}: ${d.def.title}`, body: `${d.score} ${d.def.unit}. Está no seu perfil.`, xp: MEDAL_XP[d.medal] }
+                  : { title: `${d.def.title} terminou`, body: `${d.score} ${d.def.unit}. Quer tentar de novo? Cada tentativa conta.`, xp: 0 },
+              ),
+            ],
+          });
+        }
         const s = get();
         const fresh = newAchievements(s, today());
         if (!fresh.length) return;
