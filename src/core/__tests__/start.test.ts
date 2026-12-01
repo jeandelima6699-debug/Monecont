@@ -62,6 +62,8 @@ describe('ponto de partida no meio do mês', () => {
     expect(p.free).toBe(162000);
     expect(p.spentToday).toBe(28000);
     expect(p.daysLeft).toBe(17);
+    // O dia de hoje conta inteiro: o gasto de hoje não encolhe o limite de hoje.
+    expect(p.perDay).toBe(Math.floor(190000 / 17));
   });
 
   it('salário que ainda vai cair entra, a meta do mês sai antes (pague-se primeiro)', () => {

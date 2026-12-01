@@ -344,3 +344,22 @@ O grátis precisa ser bom de verdade. Preço alto pelo básico é a reclamação
 2. Definir nome final, identidade visual e tom de voz.
 3. Juntar extratos de exemplo (OFX/CSV/PDF) dos bancos mais usados para treinar os parsers.
 4. Começar a Fase 1 pelo núcleo: modelo de dados + importação + linha do tempo.
+
+---
+
+## 10. Identidade de cor (pesquisa de 30/11/2026)
+
+Paleta **"Azul-profundo & Esmeralda"**, escolhida por pesquisa de cor e não por gosto.
+
+| Achado | Fonte | Decisão no Monecont |
+|---|---|---|
+| Azul é a cor que mais passa confiança num site de banco; verde vem em segundo | Kosova, *New Psychological Research* (revisão sobre cor e confiança) | Base do app em azul profundo (puxado para o petróleo) e verde como cor de ação |
+| Azul e branco foram vistos como mais confiáveis; vermelho, o menos; cores sóbrias passam mais confiança que as brilhantes | Estudo com amostra do Sudeste Asiático (Redalyc) | Nada de neon; vermelho só em alerta, num coral suave |
+| As cores preferidas vêm de coisas que as pessoas gostam (céu, água limpa = azul) e as rejeitadas, de coisas ruins (marrom, amarelo escuro) | Palmer & Schloss, *PNAS* 2010 (teoria da valência ecológica) | Sem marrom, sem amarelo escuro; âmbar só como sinal pontual de atenção |
+| Azul, verde e roxo são as favoritas, mas o roxo divide: muitas mulheres o preferem e mais de 1 em cada 5 homens o rejeita | Pesquisa de Joe Hallock; levantamento da Smart Insights | Roxo fora da identidade (só fica a cor de marca de bancos, como o Nubank) |
+| No Brasil, "estar no azul" é ter saldo positivo e "estar no vermelho" é estar devendo | Glossário de cidadania financeira do Banco Central; Serasa, Caixa | Azul como base de confiança; coral reservado para o que está no vermelho |
+| Azul virou "camuflagem" em finanças: todo banco usa | Guias de branding para fintech | Azul petróleo + esmeralda, combinação que nenhum grande banco brasileiro usa como identidade |
+| Não depender só de verde x vermelho (daltonismo) | Boas práticas de acessibilidade (WCAG) | Valores sempre com sinal (+/−) e ícone; contraste de texto acima de 4,5:1 (texto principal 16:1) |
+
+Papéis: esmeralda `#3DDC97` = ação, progresso e XP; verde-água `#5EE6CB` = positivo; âmbar `#F5B83D` = atenção;
+coral `#FF6F61` = alerta; azul `#6CB8FF` = informação; fundo `#07161D`. Tokens em `src/ui/theme.ts`.

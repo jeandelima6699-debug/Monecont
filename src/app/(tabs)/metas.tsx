@@ -21,11 +21,11 @@ import { useFinance } from '@/store/useFinance';
 import { Bar, Button, Card, Empty, IconBadge, MoneyField, Pill, Row, Screen, SectionHeader, Spread, T, type IconName } from '@/ui/components';
 import { C, S, tint } from '@/ui/theme';
 
-const STATUS: Record<GoalStatus, { label: string; tone: 'mint' | 'coral' | 'gold' | 'blue' }> = {
+const STATUS: Record<GoalStatus, { label: string; tone: 'mint' | 'coral' | 'amber' | 'blue' }> = {
   concluida: { label: 'concluída', tone: 'mint' },
   no_ritmo: { label: 'no ritmo', tone: 'mint' },
   atrasada: { label: 'atrasada', tone: 'coral' },
-  sem_aporte: { label: 'sem aporte', tone: 'gold' },
+  sem_aporte: { label: 'sem aporte', tone: 'amber' },
 };
 
 export default function Metas() {

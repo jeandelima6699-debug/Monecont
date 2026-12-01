@@ -79,7 +79,7 @@ export default function Home() {
       <HeroCard>
         <Spread>
           <T variant="small" color={C.text}>{heroLabel}</T>
-          {start.active ? <Pill tone="purple" icon="flag">ponto de partida</Pill> : null}
+          {start.active ? <Pill tone="blue" icon="flag">ponto de partida</Pill> : null}
         </Spread>
         <Money value={free} big color={free < 0 ? C.coral : C.gold} style={{ fontSize: 38 }} />
         {free > 0 ? (
@@ -91,7 +91,7 @@ export default function Home() {
         )}
         {perDay > 0 && (
           <View style={{ gap: 6, marginTop: S.xs }}>
-            <Bar value={todayRatio} color={todayRatio > 1 ? C.coral : todayRatio > 0.8 ? C.gold : C.mint} height={10} />
+            <Bar value={todayRatio} color={todayRatio > 1 ? C.coral : todayRatio > 0.8 ? C.amber : C.mint} height={10} />
             <Spread>
               <T variant="small" color={C.text}>Hoje: {formatBRL(start.spentToday)} de {formatBRL(perDay)}</T>
               <T variant="small">{todayRatio > 1 ? 'passou do dia, sem drama' : todayRatio > 0 ? 'no ritmo' : 'nada gasto ainda'}</T>
@@ -100,7 +100,7 @@ export default function Home() {
         )}
         <T variant="small" color={C.muted}>
           {start.active
-            ? `Começamos de hoje: ${formatBRL(start.balanceNow)} nas contas${start.incomeAhead ? ` + ${formatBRL(start.incomeAhead)} a receber` : ''}${start.billsAhead ? ` − ${formatBRL(start.billsAhead)} a vencer` : ''}${start.goalsAhead ? ` − ${formatBRL(start.goalsAhead)} das metas` : ''}.`
+            ? `Nas contas agora: ${formatBRL(start.balanceNow)}${start.incomeAhead ? ` + ${formatBRL(start.incomeAhead)} a receber` : ''}${start.billsAhead ? ` − ${formatBRL(start.billsAhead)} a vencer` : ''}${start.goalsAhead ? ` − ${formatBRL(start.goalsAhead)} das metas` : ''}.`
             : `Renda ${formatBRL(st.income)} − ${formatBRL(st.committed)} já comprometidos − ${formatBRL(st.variableSpent)} gastos.`}
         </T>
       </HeroCard>

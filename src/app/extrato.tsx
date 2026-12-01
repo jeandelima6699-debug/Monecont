@@ -75,7 +75,7 @@ export default function Extrato() {
                         {tags.map((x) => (
                           <Pill key={x} tone="blue">{x}</Pill>
                         ))}
-                        {t.needsReview ? <Pill tone="gold">revisar</Pill> : null}
+                        {t.needsReview ? <Pill tone="amber">revisar</Pill> : null}
                       </Row>
                     }
                     right={<Money value={t.amount} sign color={t.amount > 0 ? C.mint : c.group === 'movimentacao' ? C.muted : C.text} />}

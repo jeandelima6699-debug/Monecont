@@ -9,7 +9,7 @@ import { syncReminders } from '@/lib/notifications';
 import { useCloud } from '@/store/cloud';
 import { useFinance } from '@/store/useFinance';
 import type { IconName } from '@/ui/components';
-import { C, F } from '@/ui/theme';
+import { alpha, C, F } from '@/ui/theme';
 
 const TABS: { name: string; title: string; icon: IconName; iconOn: IconName }[] = [
   { name: 'index', title: 'Início', icon: 'home-outline', iconOn: 'home' },
@@ -58,7 +58,7 @@ export default function TabsLayout() {
           paddingTop: 8,
           paddingBottom: 10,
           borderRadius: 26,
-          backgroundColor: 'rgba(28,21,41,0.97)',
+          backgroundColor: alpha(C.surface, 0.97),
           borderTopWidth: 1,
           borderWidth: 1,
           borderColor: C.lineStrong,

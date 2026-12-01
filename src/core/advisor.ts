@@ -295,7 +295,7 @@ export function distributionPlan(state: FinanceState, current: MonthKey): Distri
   }
   const items: Omit<DistributionItem, 'amount'>[] = [
     { id: 'essenciais', label: 'Essenciais', share: ess, color: '#6CA8FF' },
-    { id: 'estilo', label: 'Estilo de vida', share: est, color: '#B28BFF' },
+    { id: 'estilo', label: 'Estilo de vida', share: est, color: '#FF8FA3' },
     { id: 'objetivo', label: OBJECTIVE_LABEL[objective], share: obj, color: '#F2B544' },
     { id: 'futuro', label: 'Investir', share: fut, color: '#4FD1A5' },
   ];

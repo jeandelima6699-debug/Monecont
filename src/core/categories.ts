@@ -8,11 +8,11 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'mercado', name: 'Mercado', group: 'essencial', icon: 'cart', color: '#4FD1A5', reference: 0.15 },
   { id: 'transporte', name: 'Transporte', group: 'essencial', icon: 'car', color: '#8BB8FF', reference: 0.12 },
   { id: 'saude', name: 'Saúde', group: 'essencial', icon: 'medkit', color: '#FF8FA3', reference: 0.08 },
-  { id: 'educacao', name: 'Educação', group: 'essencial', icon: 'school', color: '#B28BFF', reference: 0.1 },
+  { id: 'educacao', name: 'Educação', group: 'essencial', icon: 'school', color: '#2DD4BF', reference: 0.1 },
   { id: 'telefone', name: 'Celular e internet', group: 'essencial', icon: 'wifi', color: '#5EC8E5', reference: 0.04 },
   { id: 'delivery', name: 'Delivery', group: 'estilo', icon: 'fast-food', color: '#FF7A6B', reference: 0.05 },
   { id: 'restaurantes', name: 'Restaurantes e bares', group: 'estilo', icon: 'restaurant', color: '#FFA26B', reference: 0.06 },
-  { id: 'assinaturas', name: 'Assinaturas', group: 'estilo', icon: 'play-circle', color: '#E879F9', reference: 0.04 },
+  { id: 'assinaturas', name: 'Assinaturas', group: 'estilo', icon: 'play-circle', color: '#F9A8D4', reference: 0.04 },
   { id: 'lazer', name: 'Lazer', group: 'estilo', icon: 'happy', color: '#FACC15', reference: 0.08 },
   { id: 'compras', name: 'Compras', group: 'estilo', icon: 'bag-handle', color: '#F59E0B', reference: 0.08 },
   { id: 'cuidados', name: 'Cuidados pessoais', group: 'estilo', icon: 'sparkles', color: '#F472B6', reference: 0.04 },
@@ -27,6 +27,26 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'investimento', name: 'Aplicação / resgate', group: 'movimentacao', icon: 'stats-chart', color: '#64748B' },
   { id: 'transferencia', name: 'Transferência entre contas', group: 'movimentacao', icon: 'swap-horizontal', color: '#64748B' },
 ];
+
+/**
+ * Cores de categorias padrão que saíram da paleta (o roxo, em 30/11/2026).
+ * Só troca quando a cor ainda é a antiga: se a pessoa escolheu outra, fica a dela.
+ */
+const RETIRED_COLORS: Record<ID, { from: string; to: string }> = {
+  educacao: { from: '#B28BFF', to: '#2DD4BF' },
+  assinaturas: { from: '#E879F9', to: '#F9A8D4' },
+};
+
+export function refreshCategoryColors<T extends { categories: Category[] }>(state: T): T {
+  let changed = false;
+  const categories = state.categories.map((c) => {
+    const r = RETIRED_COLORS[c.id];
+    if (!r || c.color.toUpperCase() !== r.from) return c;
+    changed = true;
+    return { ...c, color: r.to };
+  });
+  return changed ? { ...state, categories } : state;
+}
 
 /**
  * Dicionário de estabelecimentos comuns no Brasil.

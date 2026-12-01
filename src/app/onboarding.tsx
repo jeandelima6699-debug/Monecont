@@ -70,7 +70,7 @@ const OBJECTIVES: {
     title: "Ter controle",
     body: "Saber para onde o dinheiro vai, sem susto.",
     icon: "compass",
-    color: C.purple,
+    color: C.amber,
   },
 ];
 
@@ -182,7 +182,7 @@ export default function Onboarding() {
         limit: c.limit,
         closingDay: Number(c.closing),
         dueDay: Number(c.due),
-        color: bankById(c.bank)?.color ?? "#7C4DDB",
+        color: bankById(c.bank)?.color ?? "#8A9FBA",
         bank: c.bank,
       })),
       income:
@@ -650,7 +650,8 @@ export default function Onboarding() {
       <T variant="title">Seu ponto de partida é hoje</T>
       <T variant="muted">
         Não importa se é dia 1 ou dia 20. O app começa pelo dinheiro que você
-        tem agora e mostra quanto dá para gastar por dia até o fim do mês.
+        tem agora e mostra quanto dá para gastar por dia até o fim do mês (ou
+        até o próximo salário).
       </T>
       {[
         {
@@ -667,7 +668,7 @@ export default function Onboarding() {
         },
         {
           icon: "leaf" as IconName,
-          color: C.purple,
+          color: C.blue,
           title: "30 dias de base",
           body: "Com um mês de registros, o consultor monta o plano com os seus números reais.",
         },

@@ -15,6 +15,7 @@ import {
   missionKey,
   newAchievements,
   reconcileRecurrences,
+  refreshCategoryColors,
   recurrenceFromEntry,
   today,
   weekKey,
@@ -159,7 +160,7 @@ export const useFinance = create<FinanceStore>()(
           };
         }),
 
-      restoreBackup: (state) => set(() => ({ ...reconcileRecurrences(state).state, celebrations: [] })),
+      restoreBackup: (state) => set(() => ({ ...refreshCategoryColors(reconcileRecurrences(state).state), celebrations: [] })),
       resetAll: () => set(() => ({ ...emptyState(today()), celebrations: [] })),
       setObjective: (objective) => set((s) => ({ profile: { ...s.profile, objective } })),
 
@@ -407,10 +408,12 @@ export const useFinance = create<FinanceStore>()(
     {
       name: 'monecont-v1',
       // v2: arruma fixas cadastradas à mão que duplicavam com o extrato importado.
-      version: 2,
+      // v3: troca as cores roxas das categorias padrão pela paleta nova.
+      version: 3,
       migrate: (persisted, version) => {
-        const data = persisted as FinanceState;
-        if (version < 2 && data?.recurrences && data?.transactions) return reconcileRecurrences(data).state;
+        let data = persisted as FinanceState;
+        if (version < 2 && data?.recurrences && data?.transactions) data = reconcileRecurrences(data).state;
+        if (version < 3 && data?.categories) data = refreshCategoryColors(data);
         return data;
       },
       storage: createJSONStorage(() => AsyncStorage),

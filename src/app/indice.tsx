@@ -30,7 +30,7 @@ export default function Indice() {
             <T variant="bodyStrong">{c.label}</T>
             <T variant="money">{c.points}/{c.max}</T>
           </Spread>
-          <Bar value={c.points / c.max} color={c.points / c.max > 0.66 ? C.mint : c.points / c.max > 0.33 ? C.gold : C.coral} />
+          <Bar value={c.points / c.max} color={c.points / c.max > 0.66 ? C.mint : c.points / c.max > 0.33 ? C.amber : C.coral} />
           <T variant="small">{c.hint}</T>
         </Card>
       ))}

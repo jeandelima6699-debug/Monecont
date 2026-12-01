@@ -22,7 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { formatBRL, parseMoney } from '@/core';
-import { C, F, MAX_WIDTH, R, S, TAB_SPACE, tint, toneColor, type Tone } from './theme';
+import { alpha, C, F, MAX_WIDTH, R, S, TAB_SPACE, tint, toneColor, type Tone } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -41,7 +41,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getEle
     '::-webkit-scrollbar-track { background: transparent; }',
     `::-webkit-scrollbar-thumb { background: ${C.lineStrong}; border-radius: 8px; border: 2px solid ${C.bg}; }`,
     `::-webkit-scrollbar-thumb:hover { background: ${C.faint}; }`,
-    '::selection { background: rgba(200,245,90,0.35); }',
+    `::selection { background: ${alpha(C.gold, 0.35)}; }`,
   ].join('\n');
   document.head.appendChild(st);
 }
@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
-    backgroundColor: 'rgba(18,13,28,0.95)',
+    backgroundColor: alpha(C.bg, 0.95),
     borderBottomWidth: 1,
     borderBottomColor: C.line,
   },
@@ -575,9 +575,9 @@ const styles = StyleSheet.create({
   },
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, gap: S.sm, borderWidth: 1, borderColor: C.line },
   cardInner: { backgroundColor: C.surface2, borderRadius: R.md, padding: S.md, borderColor: 'transparent' },
-  cardInsight: { borderWidth: 1, borderColor: 'rgba(200,245,90,0.35)', backgroundColor: '#1E1A2A' },
-  cardAlert: { borderWidth: 1, borderColor: 'rgba(255,94,134,0.5)' },
-  hero: { borderRadius: R.xl, padding: S.xl, gap: S.sm, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(199,146,255,0.22)' },
+  cardInsight: { borderWidth: 1, borderColor: alpha(C.gold, 0.35), backgroundColor: '#0F2A2C' },
+  cardAlert: { borderWidth: 1, borderColor: alpha(C.coral, 0.5) },
+  hero: { borderRadius: R.xl, padding: S.xl, gap: S.sm, overflow: 'hidden', borderWidth: 1, borderColor: alpha(C.gold, 0.22) },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: R.pill, alignSelf: 'flex-start' },
   pillText: { fontFamily: F.bodySemi, fontSize: 11 },
   btn: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', minHeight: 50, paddingHorizontal: 18, borderRadius: R.pill },
@@ -590,7 +590,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   btnGhost: { backgroundColor: C.surface2, borderWidth: 1, borderColor: C.lineStrong },
-  btnDanger: { backgroundColor: tint.coral, borderWidth: 1, borderColor: 'rgba(255,94,134,0.45)' },
+  btnDanger: { backgroundColor: tint.coral, borderWidth: 1, borderColor: alpha(C.coral, 0.45) },
   btnText: { fontFamily: F.bodySemi, fontSize: 15, letterSpacing: 0.1 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 10 },
   listRowBorder: { borderBottomWidth: 1, borderBottomColor: C.line },

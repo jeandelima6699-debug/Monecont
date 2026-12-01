@@ -27,9 +27,9 @@ const OBJECTIVES: { value: Objective; label: string }[] = [
   { value: 'controle', label: 'Controle' },
 ];
 
-const SEV: Record<InsightSeverity, { tone: 'coral' | 'gold' | 'blue' | 'mint'; label: string }> = {
+const SEV: Record<InsightSeverity, { tone: 'coral' | 'amber' | 'blue' | 'mint'; label: string }> = {
   alta: { tone: 'coral', label: 'prioridade' },
-  media: { tone: 'gold', label: 'atenção' },
+  media: { tone: 'amber', label: 'atenção' },
   baixa: { tone: 'blue', label: 'dica' },
   positiva: { tone: 'mint', label: 'bom sinal' },
 };

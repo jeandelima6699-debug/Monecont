@@ -35,7 +35,7 @@ export interface StartingPoint {
   goalsAhead: Cents;
   /** Livre para gastar até o fim do período (pode ser negativo). */
   free: Cents;
-  /** Quanto dá por dia até o fim do período (zero se não sobra nada). */
+  /** Quanto dá por dia até o fim do período, contando o dia de hoje inteiro (zero se não sobra nada). */
   perDay: Cents;
   /** Dias até o fim do período, contando hoje. */
   daysLeft: number;
@@ -134,7 +134,8 @@ export function startingPoint(state: FinanceState, todayISO: ISODate): StartingP
     billsAhead,
     goalsAhead,
     free,
-    perDay: free > 0 ? Math.floor(free / daysLeft) : 0,
+    // O gasto de hoje volta para a conta do dia: o valor por dia não muda a cada lançamento de hoje.
+    perDay: free + spentToday > 0 ? Math.floor((free + spentToday) / daysLeft) : 0,
     daysLeft,
     spentToday,
   };

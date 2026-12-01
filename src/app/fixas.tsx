@@ -45,7 +45,7 @@ export default function Fixas() {
           <T variant="muted">Custo de vida fixo</T>
           <Money value={fixed} />
         </Spread>
-        <Bar value={ratio} color={ratio > 0.6 ? C.coral : ratio > 0.45 ? C.gold : C.mint} />
+        <Bar value={ratio} color={ratio > 0.6 ? C.coral : ratio > 0.45 ? C.amber : C.mint} />
         <T variant="small">
           {income > 0
             ? `${Math.round(ratio * 100)}% da renda já nasce comprometida. Abaixo de 50% é confortável.`

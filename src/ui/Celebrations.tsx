@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFinance } from '@/store/useFinance';
-import { C, F, R } from './theme';
+import { alpha, C, F, R } from './theme';
 
 /** Aviso de conquista/missão no topo da tela. Some sozinho em 4 segundos. */
 export function Celebrations() {
@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     backgroundColor: C.surface2,
-    borderColor: 'rgba(200,245,90,0.5)',
+    borderColor: alpha(C.gold, 0.5),
     borderWidth: 1,
     borderRadius: R.lg,
     padding: 12,
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     elevation: 8,
   },
-  icon: { width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(200,245,90,0.15)', alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 36, height: 36, borderRadius: 12, backgroundColor: alpha(C.gold, 0.15), alignItems: 'center', justifyContent: 'center' },
   title: { color: C.text, fontFamily: F.displaySemi, fontSize: 14 },
   body: { color: C.muted, fontFamily: F.body, fontSize: 12 },
   xp: { color: C.gold, fontFamily: F.monoBold, fontSize: 13 },
