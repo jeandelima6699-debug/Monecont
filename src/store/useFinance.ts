@@ -31,6 +31,7 @@ import {
   type Cents,
   type FinanceState,
   type Goal,
+  type ReserveWhere,
   type ID,
   type ImportPreview,
   type ISODate,
@@ -110,6 +111,8 @@ interface Actions {
   unmarkPaid: (ref: PaymentRef) => { removed: number; fromStatement: boolean };
 
   upsertGoal: (g: Omit<Goal, 'id' | 'createdAt' | 'contributions' | 'saved'> & { id?: ID; saved?: Cents }) => void;
+  /** Onde a reserva está guardada (tela Reserva x CDI). */
+  setReserveWhere: (goalId: ID, where: ReserveWhere, pctCdi?: number) => void;
   deleteGoal: (id: ID) => void;
   contributeGoal: (id: ID, amount: Cents) => void;
 
@@ -417,6 +420,8 @@ export const useFinance = create<FinanceStore>()(
             ? s.goals.map((x) => (x.id === g.id ? { ...x, ...g, id: x.id, saved: g.saved ?? x.saved } : x))
             : [...s.goals, { ...g, id: newId(), saved: g.saved ?? 0, createdAt: today(), contributions: [] }],
         })),
+      setReserveWhere: (goalId, where, pctCdi) =>
+        set((s) => ({ goals: s.goals.map((g) => (g.id === goalId ? { ...g, reserveWhere: where, reservePctCdi: pctCdi } : g)) })),
       deleteGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id) })),
       contributeGoal: (id, amount) =>
         set((s) => ({

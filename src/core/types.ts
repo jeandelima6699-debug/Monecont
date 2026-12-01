@@ -169,7 +169,13 @@ export interface Goal {
   /** Para dívidas: juros ao mês em %. Usado em bola de neve / avalanche. */
   interestRate?: number;
   contributions: { date: ISODate; amount: Cents }[];
+  /** Para a reserva: onde o dinheiro está guardado (tela Reserva x CDI). */
+  reserveWhere?: ReserveWhere;
+  /** Quanto do CDI rende, em %, quando está num pós-fixado ou isento. */
+  reservePctCdi?: number;
 }
+
+export type ReserveWhere = 'conta' | 'poupanca' | 'cdi' | 'isento';
 
 export interface CategoryRule {
   matchKey: string;

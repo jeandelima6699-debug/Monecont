@@ -1,9 +1,10 @@
 import { router, type Href } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import {
   advisorSummary,
+  creditScoreTips,
   distributionPlan,
   expectedIncome,
   formatBRL,
@@ -41,6 +42,8 @@ export default function Consultor() {
   const summary = useMemo(() => advisorSummary(state, o.todayISO), [state, o.todayISO]);
   const plan = useMemo(() => distributionPlan(state, o.month), [state, o.month]);
   const diag = useMemo(() => diagnosis(state, o.month), [state, o.month]);
+  const scoreTips = useMemo(() => creditScoreTips(state, o.todayISO), [state, o.todayISO]);
+  const [allTips, setAllTips] = useState(false);
 
   return (
     <Screen title="Consultor" subtitle={`${summary.historyMonths} ${summary.historyMonths === 1 ? 'mês' : 'meses'} de dados analisados`}>
@@ -122,6 +125,39 @@ export default function Consultor() {
             </View>
           ))
         )}
+      </Card>
+
+      <SectionHeader title="Como subir seu score" action={allTips ? 'Ver menos' : `Ver todas (${scoreTips.length})`} onAction={() => setAllTips(!allTips)} />
+      <Card style={{ gap: S.md }}>
+        {(allTips ? scoreTips : scoreTips.slice(0, 3)).map((t) => {
+          const color = t.status === 'atencao' ? C.coral : t.status === 'ok' ? C.mint : C.blue;
+          return (
+            <Row key={t.id} gap={S.md} style={{ alignItems: 'flex-start' }}>
+              <IconBadge icon={t.icon as IconName} color={color} size={30} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <T variant="bodyStrong">{t.title}</T>
+                <T variant="small">{t.body}</T>
+                {t.route ? (
+                  <T variant="small" color={C.gold} onPress={() => router.push(t.route as Href)}>Ver agora →</T>
+                ) : null}
+              </View>
+            </Row>
+          );
+        })}
+        <T variant="small" color={C.faint}>O score é calculado pela Serasa, Boa Vista e SPC. Ninguém garante um número; esses hábitos são o que eles medem.</T>
+      </Card>
+
+      <SectionHeader title="Ferramentas" />
+      <Card variant="inner" style={{ borderWidth: 1, borderColor: C.gold }}>
+        <Row gap={S.md}>
+          <IconBadge icon="trending-up" color={C.gold} />
+          <View style={{ flex: 1 }}>
+            <T variant="bodyStrong">Sua reserva rende o quanto podia?</T>
+            <T variant="small">Compara onde ela está com o CDI e a poupança, com as taxas do Banco Central de hoje.</T>
+          </View>
+          <Pill tone="gold" icon="diamond">Pro</Pill>
+        </Row>
+        <Button label="Ver Reserva x CDI" onPress={() => router.push('/reserva-cdi')} />
       </Card>
 
       <Card variant="inner" style={{ borderWidth: 1, borderColor: C.gold }}>

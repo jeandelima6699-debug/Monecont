@@ -24,6 +24,8 @@ export * from './import/pdfText';
 export * from './statement';
 export * from './plans';
 export * from './subscription';
+export * from './yields';
+export * from './creditScore';
 export * from './cardCatalog';
 export * from './cardAdvisor';
 export * from './challenges';
