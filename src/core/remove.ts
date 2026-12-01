@@ -1,3 +1,4 @@
+import { invoiceDueMonth, invoiceFor } from './cards';
 import { addMonths, monthOf } from './dates';
 import type { Bill, Card, FinanceState, ID, MonthKey, Recurrence, Transaction } from './types';
 
@@ -17,6 +18,29 @@ export interface TransactionLinks {
   bill?: Bill;
   /** Fatura que este lançamento marcou como paga. */
   invoice?: { card: Card; month: MonthKey };
+  /**
+   * Compra no cartão cuja fatura foi marcada como paga no app ("Paguei"): o pagamento saiu da
+   * conta. Apagar só a compra deixa esse pagamento lá e o saldo não volta.
+   */
+  invoicePayment?: { payment: Transaction; card: Card; month: MonthKey };
+}
+
+function invoicePaymentOf(state: FinanceState, t: Transaction): TransactionLinks['invoicePayment'] {
+  const card = t.cardId ? state.cards.find((c) => c.id === t.cardId) : undefined;
+  if (!card || t.installment) return undefined;
+  const month = invoiceDueMonth(card, t.date);
+  if (!card.paidInvoices.includes(month)) return undefined;
+  const total = Math.abs(invoiceFor(state, card, month).total);
+  const payment = state.transactions.find(
+    (p) =>
+      !p.cardId &&
+      p.categoryId === 'fatura' &&
+      (p.invoice
+        ? p.invoice.cardId === card.id && p.invoice.month === month
+        : // Pagamentos antigos, sem vínculo: mesmo cartão e mesmo valor da fatura.
+          p.description === `Pagamento fatura ${card.name}` && Math.abs(p.amount) === total),
+  );
+  return payment ? { payment, card, month } : undefined;
 }
 
 function billOf(state: FinanceState, t: Transaction): Bill | undefined {
@@ -55,14 +79,21 @@ export function transactionLinks(state: FinanceState, id: ID): TransactionLinks 
   if (bill) links.bill = bill;
   const invoice = invoiceOf(state, t);
   if (invoice) links.invoice = invoice;
+  const invoicePayment = invoicePaymentOf(state, t);
+  if (invoicePayment) links.invoicePayment = invoicePayment;
   return links;
 }
 
 /**
  * Apaga o lançamento e desfaz o que ele marcou como pago.
  * Com `withRecurrence`, apaga também a fixa ligada (os outros lançamentos dela ficam, só sem o vínculo).
+ * Com `withInvoicePayment`, apaga também o pagamento da fatura desta compra e a fatura volta para "a pagar".
  */
-export function removeTransaction<S extends FinanceState>(state: S, id: ID, opts: { withRecurrence?: boolean } = {}): S {
+export function removeTransaction<S extends FinanceState>(
+  state: S,
+  id: ID,
+  opts: { withRecurrence?: boolean; withInvoicePayment?: boolean } = {},
+): S {
   const t = state.transactions.find((x) => x.id === id);
   if (!t) return state;
   const links = transactionLinks(state, id);
@@ -80,9 +111,17 @@ export function removeTransaction<S extends FinanceState>(state: S, id: ID, opts
     }
   }
 
+  let invoiceToUnmark = links.invoice;
+  if (opts.withInvoicePayment && links.invoicePayment) {
+    const { payment, card, month } = links.invoicePayment;
+    transactions = transactions.filter((x) => x.id !== payment.id);
+    invoiceToUnmark = { card, month };
+  }
+
   const bills = links.bill ? state.bills.map((b) => (b.id === links.bill!.id ? { ...b, paid: false, paidAt: undefined } : b)) : state.bills;
-  const cards = links.invoice
-    ? state.cards.map((c) => (c.id === links.invoice!.card.id ? { ...c, paidInvoices: c.paidInvoices.filter((m) => m !== links.invoice!.month) } : c))
+  const unmark = invoiceToUnmark;
+  const cards = unmark
+    ? state.cards.map((c) => (c.id === unmark.card.id ? { ...c, paidInvoices: c.paidInvoices.filter((m) => m !== unmark.month) } : c))
     : state.cards;
 
   return { ...state, transactions, recurrences, bills, cards };

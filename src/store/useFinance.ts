@@ -80,7 +80,7 @@ interface Actions {
   addTransaction: (t: NewTransaction) => void;
   updateTransaction: (id: ID, patch: Partial<Omit<Transaction, 'id'>>) => void;
   /** Apaga o lançamento e desfaz o que ele marcou como pago; `withRecurrence` apaga também a fixa ligada. */
-  deleteTransaction: (id: ID, opts?: { withRecurrence?: boolean }) => void;
+  deleteTransaction: (id: ID, opts?: { withRecurrence?: boolean; withInvoicePayment?: boolean }) => void;
   confirmReview: (id: ID, categoryId?: ID) => void;
 
   upsertAccount: (a: Omit<Account, 'id'> & { id?: ID }) => void;

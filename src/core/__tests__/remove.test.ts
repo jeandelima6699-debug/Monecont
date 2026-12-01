@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { listPayments } from '../agenda';
 import { removeTransaction, transactionLinks } from '../remove';
 import { startingPoint } from '../start';
 import { emptyState } from '../state';
@@ -117,5 +118,53 @@ describe('apagar um lançamento desfaz o que ele fez', () => {
     const out = removeTransaction(s, 't');
     expect(out.transactions).toHaveLength(0);
     expect(out.recurrences).toBe(s.recurrences);
+  });
+});
+
+describe('compra no cartão numa fatura já paga pelo app', () => {
+  const card = { id: 'c', name: 'Nubank', limit: 500000, closingDay: 3, dueDay: 10, color: '#000000', paidInvoices: ['2026-11'] };
+  // Compra de 02/11 caiu na fatura de novembro (fechou dia 3). A fatura apareceu, a pessoa tocou "Paguei".
+  const comPagamento = (invoiceLink: boolean): FinanceState => ({
+    ...base(),
+    cards: [card],
+    transactions: [
+      tx('pag', '2026-11-30', -20000, {
+        categoryId: 'fatura',
+        description: 'Pagamento fatura Nubank',
+        ...(invoiceLink ? { invoice: { cardId: 'c', month: '2026-11' } } : {}),
+      }),
+      tx('compra', '2026-11-02', -20000, { accountId: undefined, cardId: 'c' }),
+    ],
+  });
+
+  it('acha o pagamento ligado (também em pagamentos antigos, sem vínculo)', () => {
+    expect(transactionLinks(comPagamento(true), 'compra').invoicePayment?.payment.id).toBe('pag');
+    expect(transactionLinks(comPagamento(false), 'compra').invoicePayment?.payment.id).toBe('pag');
+  });
+
+  it('apagando a compra com o pagamento, o saldo da conta volta ao que era', () => {
+    const s = comPagamento(false);
+    const out = removeTransaction(s, 'compra', { withInvoicePayment: true });
+    expect(out.transactions).toHaveLength(0);
+    expect(out.cards[0].paidInvoices).toEqual([]);
+    expect(startingPoint(out, '2026-11-30').balanceNow).toBe(200000);
+  });
+
+  it('sem a opção, o pagamento fica (era o bug)', () => {
+    const out = removeTransaction(comPagamento(false), 'compra');
+    expect(out.transactions.map((t) => t.id)).toEqual(['pag']);
+  });
+
+  it('fatura que venceu antes do ponto de partida não aparece como atrasada', () => {
+    const s: FinanceState = {
+      ...base(),
+      profile: { ...base().profile, createdAt: '2026-11-28' },
+      cards: [{ ...card, paidInvoices: [] }],
+      transactions: [tx('compra', '2026-11-02', -20000, { accountId: undefined, cardId: 'c' })],
+    };
+    expect(listPayments(s, '2026-11-30').filter((p) => p.kind === 'fatura' && p.month === '2026-11')).toEqual([]);
+    // Uma compra na fatura aberta continua aparecendo.
+    const aberta = { ...s, transactions: [tx('nova', '2026-11-20', -5000, { accountId: undefined, cardId: 'c' })] };
+    expect(listPayments(aberta, '2026-11-30').some((p) => p.kind === 'fatura' && p.month === '2026-12')).toBe(true);
   });
 });

@@ -23,8 +23,9 @@ export default function EditTransaction() {
   }
   const links = transactionLinks(s, t.id);
   const owner = t.cardId ? s.cards.find((c) => c.id === t.cardId)?.name : s.accounts.find((a) => a.id === t.accountId)?.name;
-  const remove = (withRecurrence: boolean) => {
-    s.deleteTransaction(t.id, { withRecurrence });
+  const payAcc = links.invoicePayment ? s.accounts.find((a) => a.id === links.invoicePayment!.payment.accountId)?.name : undefined;
+  const remove = (withRecurrence: boolean, withInvoicePayment = false) => {
+    s.deleteTransaction(t.id, { withRecurrence, withInvoicePayment });
     router.back();
   };
   const cats = s.categories.filter((c) => (t.amount > 0 ? c.group === 'renda' || c.group === 'movimentacao' : c.group !== 'renda'));
@@ -71,7 +72,17 @@ export default function EditTransaction() {
           {links.invoice ? (
             <T variant="small" color={C.text}>{`A fatura de ${monthLabel(links.invoice.month, true)} do ${links.invoice.card.name} volta para “a pagar”.`}</T>
           ) : null}
-          {links.recurrence?.onlyThis ? (
+          {links.invoicePayment ? (
+            <T variant="small" color={C.text}>
+              {`A fatura de ${monthLabel(links.invoicePayment.month, true)} do ${links.invoicePayment.card.name}, onde esta compra caiu, foi marcada como paga no app com ${formatBRL(Math.abs(links.invoicePayment.payment.amount))}${payAcc ? ` saindo do ${payAcc}` : ''}. Se a compra foi engano, apague o pagamento junto para o dinheiro voltar para a conta.`}
+            </T>
+          ) : null}
+          {links.invoicePayment ? (
+            <>
+              <Button label="Apagar a compra e o pagamento" variant="danger" onPress={() => remove(false, true)} />
+              <Button label="Apagar só a compra" variant="ghost" onPress={() => remove(false)} />
+            </>
+          ) : links.recurrence?.onlyThis ? (
             <>
               <Button label="Apagar o lançamento e a fixa" variant="danger" onPress={() => remove(true)} />
               <Button label="Apagar só o lançamento" variant="ghost" onPress={() => remove(false)} />

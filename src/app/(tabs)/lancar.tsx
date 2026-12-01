@@ -54,6 +54,9 @@ export default function Lancar() {
 
   const canSave = amount > 0 && !!effectiveCategory && !!date;
   const parcelado = isCard && kind === 'despesa' && installments > 1;
+  // Compra no cartão com data de uma fatura que já fechou: quase sempre é engano de data.
+  const openInvoice = card ? invoiceDueMonth(card, todayISO) : undefined;
+  const closedInvoice = !!(card && date && kind === 'despesa' && openInvoice && invoiceDueMonth(card, date) < openInvoice);
   const signed = kind === 'despesa' ? -amount : amount;
   const existingFixed = description.trim().length > 2 ? matchRecurrence({ description, amount: signed || (kind === 'despesa' ? -1 : 1) }, s.recurrences) : undefined;
 
@@ -89,7 +92,6 @@ export default function Lancar() {
   };
 
   const shown = allCats ? cats : cats.slice(0, 8);
-  const sourceLabel = sources.find((x) => x.value === source)?.label;
 
   return (
     <Screen title="Lançar" subtitle="Valor, categoria, pronto">
@@ -179,6 +181,35 @@ export default function Lancar() {
         />
         {when === 'outro' && <Field label="Data (dd/mm/aaaa)" value={otherDate} onChangeText={setOtherDate} keyboardType="numbers-and-punctuation" />}
 
+        {sources.length > 1 && (
+          <>
+            <T variant="label">{kind === 'despesa' ? 'Pago com' : 'Recebido em'}</T>
+            <Chips options={kind === 'receita' ? sources.filter((x) => x.value.startsWith('acc:')) : sources} value={source} onChange={setSource} />
+          </>
+        )}
+
+        {isCard && card && kind === 'despesa' && (
+          <>
+            <T variant="label">Parcelas</T>
+            <Chips options={[1, 2, 3, 4, 5, 6, 10, 12].map((n) => ({ value: n, label: n === 1 ? 'À vista' : `${n}x` }))} value={installments} onChange={setInstallments} />
+            {date && (
+              <T variant="small">
+                {installments > 1 && amount > 0 ? `${installments}x de ${formatBRL(splitInstallments(amount, installments)[1])}, ` : ''}
+                primeira parcela na fatura de {monthYearLabel(invoiceDueMonth(card, date))}.
+              </T>
+            )}
+          </>
+        )}
+
+        {closedInvoice && card ? (
+          <View style={{ flexDirection: 'row', gap: S.sm, padding: S.md, borderRadius: 14, backgroundColor: tint.amber }}>
+            <Ionicons name="alert-circle" size={18} color={C.amber} />
+            <T variant="small" color={C.text} style={{ flex: 1 }}>
+              {`Esta data cai na fatura de ${monthYearLabel(invoiceDueMonth(card, date!))}, que já fechou. A fatura aberta (${monthYearLabel(openInvoice!)}) tem as compras feitas depois do dia ${card.closingDay}.`}
+            </T>
+          </View>
+        ) : null}
+
         <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} hitSlop={6}>
           <Row style={{ paddingVertical: 4 }}>
             <Ionicons name={more ? 'chevron-up' : 'options-outline'} size={16} color={C.gold} />
@@ -187,7 +218,7 @@ export default function Lancar() {
             </T>
             {!more && (
               <T variant="small" numberOfLines={1}>
-                {[sourceLabel, parcelado ? `${installments}x` : null, repeat ? 'todo mês' : null].filter(Boolean).join(' · ')}
+                {repeat ? 'repete todo mês' : ''}
               </T>
             )}
           </Row>
@@ -195,26 +226,6 @@ export default function Lancar() {
 
         {more && (
           <View style={{ gap: S.sm }}>
-            {sources.length > 0 && (
-              <>
-                <T variant="label">{kind === 'despesa' ? 'Pago com' : 'Recebido em'}</T>
-                <Chips options={kind === 'receita' ? sources.filter((x) => x.value.startsWith('acc:')) : sources} value={source} onChange={setSource} />
-              </>
-            )}
-
-            {isCard && card && kind === 'despesa' && (
-              <>
-                <T variant="label">Parcelas</T>
-                <Chips options={[1, 2, 3, 4, 5, 6, 10, 12].map((n) => ({ value: n, label: n === 1 ? 'À vista' : `${n}x` }))} value={installments} onChange={setInstallments} />
-                {date && (
-                  <T variant="small">
-                    {installments > 1 && amount > 0 ? `${installments}x de ${formatBRL(splitInstallments(amount, installments)[1])}, ` : ''}
-                    primeira parcela na fatura de {monthYearLabel(invoiceDueMonth(card, date))}.
-                  </T>
-                )}
-              </>
-            )}
-
             {!parcelado &&
               (existingFixed ? (
                 <T variant="small" color={C.mint}>

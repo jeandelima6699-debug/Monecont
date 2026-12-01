@@ -23,11 +23,14 @@ export interface Payment {
  * Tudo que vence: contas avulsas, ocorrências das despesas fixas e faturas dos cartões.
  * Uma despesa fixa conta como paga quando há uma transação ligada a ela no mês
  * (por exemplo, vinda do extrato) ou quando a pessoa marca como paga.
+ * Fixas e faturas que venceram antes do ponto de partida (o cadastro) não viram
+ * "atrasadas": o que passou antes de a pessoa começar, passou.
  */
 export function listPayments(state: FinanceState, todayISO: ISODate, monthsAhead = 1): Payment[] {
   const current = monthOf(todayISO);
   const months = [addMonths(current, -1), current];
   for (let i = 1; i <= monthsAhead; i++) months.push(addMonths(current, i));
+  const start = state.profile?.createdAt ?? '';
   const out: Payment[] = [];
 
   for (const b of state.bills) {
@@ -56,6 +59,7 @@ export function listPayments(state: FinanceState, todayISO: ISODate, monthsAhead
         r.paidMonths.includes(m) || state.transactions.some((t) => t.recurrenceId === r.id && monthOf(t.date) === m);
       // Meses anteriores só aparecem se ficaram em aberto.
       if (m < current && paid) continue;
+      if (!paid && dueDate < start) continue;
       out.push({
         key: `fixa:${r.id}:${m}`,
         kind: 'fixa',
@@ -84,6 +88,7 @@ export function listPayments(state: FinanceState, todayISO: ISODate, monthsAhead
           (t) => t.categoryId === 'fatura' && t.amount < 0 && !t.cardId && Math.abs(daysBetween(t.date, dueDate)) <= 7,
         );
       if (m < current && paid) continue;
+      if (!paid && dueDate < start) continue;
       out.push({
         key: `fatura:${c.id}:${m}`,
         kind: 'fatura',
