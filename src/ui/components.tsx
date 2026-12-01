@@ -1,8 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import type { ComponentProps, ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  Animated,
+  Easing,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,13 +19,39 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { formatBRL, parseMoney } from '@/core';
-import { C, F, MAX_WIDTH, R, S, tint, toneColor, type Tone } from './theme';
+import { C, F, MAX_WIDTH, R, S, TAB_SPACE, tint, toneColor, type Tone } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 // ------------------------------------------------------------ Layout
+
+const ND = Platform.OS !== 'web';
+
+/** Barra de rolagem fina na cor do app, sem fundo branco ao puxar a tela (só no site). */
+if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getElementById('monecont-web-style')) {
+  const st = document.createElement('style');
+  st.id = 'monecont-web-style';
+  st.textContent = [
+    `html, body { background: ${C.bg}; overscroll-behavior-y: none; }`,
+    `* { scrollbar-width: thin; scrollbar-color: ${C.lineStrong} transparent; -webkit-tap-highlight-color: transparent; }`,
+    '::-webkit-scrollbar { width: 8px; height: 8px; }',
+    '::-webkit-scrollbar-track { background: transparent; }',
+    `::-webkit-scrollbar-thumb { background: ${C.lineStrong}; border-radius: 8px; border: 2px solid ${C.bg}; }`,
+    `::-webkit-scrollbar-thumb:hover { background: ${C.faint}; }`,
+    '::selection { background: rgba(200,245,90,0.35); }',
+  ].join('\n');
+  document.head.appendChild(st);
+}
+
+/** Toque leve no celular (no site não faz nada). */
+export function tap(kind: 'light' | 'success' = 'light') {
+  if (Platform.OS === 'web') return;
+  if (kind === 'success') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  else void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+}
 
 export function Screen({
   children,
@@ -38,19 +68,30 @@ export function Screen({
   right?: ReactNode;
   scroll?: boolean;
 }) {
+  const scrollY = useState(() => new Animated.Value(0))[0];
+  const enter = useState(() => new Animated.Value(0))[0];
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    Animated.timing(enter, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start();
+  }, [enter]);
+
+  useEffect(() => {
+    const id = scrollY.addListener(({ value }) => setCompact(value > 56));
+    return () => scrollY.removeListener(id);
+  }, [scrollY]);
+
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const backButton = (
+    <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={goBack} style={styles.backBtn} hitSlop={10}>
+      <Ionicons name="chevron-back" size={22} color={C.text} />
+    </Pressable>
+  );
+
   const header =
     title || back ? (
       <View style={styles.header}>
-        {back && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Voltar"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-            style={styles.backBtn}
-            hitSlop={10}>
-            <Ionicons name="chevron-back" size={22} color={C.text} />
-          </Pressable>
-        )}
+        {back && backButton}
         <View style={{ flex: 1 }}>
           {subtitle ? <T variant="muted">{subtitle}</T> : null}
           {title ? <T variant="title">{title}</T> : null}
@@ -60,22 +101,55 @@ export function Screen({
     ) : null;
 
   const body = (
-    <View style={styles.content}>
+    <Animated.View
+      style={[
+        styles.content,
+        { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] },
+      ]}>
       {header}
       {children}
-    </View>
+    </Animated.View>
   );
+
+  // Barra fina com o título, que aparece quando a pessoa rola a tela.
+  const barOpacity = scrollY.interpolate({ inputRange: [36, 72], outputRange: [0, 1], extrapolate: 'clamp' });
+  const topBar = title ? (
+    <Animated.View pointerEvents={compact ? 'auto' : 'none'} style={[styles.topBar, { opacity: barOpacity }]}>
+      <View style={styles.topBarInner}>
+        {back ? backButton : <View style={{ width: 4 }} />}
+        <T variant="h3" numberOfLines={1} style={{ flex: 1 }}>
+          {title}
+        </T>
+        {right}
+      </View>
+    </Animated.View>
+  ) : null;
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <Animated.ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={Platform.OS === 'web'}
+          scrollEventThrottle={16}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}>
           {body}
-        </ScrollView>
+        </Animated.ScrollView>
       ) : (
         <View style={[styles.scroll, { flex: 1 }]}>{body}</View>
       )}
+      {topBar}
     </SafeAreaView>
   );
+}
+
+/** Encolhe um pouco ao tocar e volta com mola: botões e cartões parecem físicos. */
+function useSpringPress(to = 0.97) {
+  const scale = useState(() => new Animated.Value(1))[0];
+  const pressIn = () => Animated.spring(scale, { toValue: to, useNativeDriver: ND, speed: 50, bounciness: 0 }).start();
+  const pressOut = () => Animated.spring(scale, { toValue: 1, useNativeDriver: ND, speed: 20, bounciness: 10 }).start();
+  return { scale, pressIn, pressOut };
 }
 
 export function Card({
@@ -98,13 +172,49 @@ export function Card({
   ];
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => [...v, pressed && { opacity: 0.85 }]}>
+      <PressableCard style={v} onPress={onPress}>
         {children}
-      </Pressable>
+      </PressableCard>
     );
   }
   return <View style={v}>{children}</View>;
 }
+
+function PressableCard({ style, onPress, children }: { style: StyleProp<ViewStyle>; onPress: () => void; children: ReactNode }) {
+  const { scale, pressIn, pressOut } = useSpringPress(0.98);
+  return (
+    <Pressable onPress={onPress} onPressIn={pressIn} onPressOut={pressOut}>
+      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
+/**
+ * Cartão de destaque: gradiente ameixa com um brilho no canto.
+ * Para o número principal da tela (livre para gastar).
+ */
+export function HeroCard({ children, style, glow = C.gold }: { children: ReactNode; style?: StyleProp<ViewStyle>; glow?: string }) {
+  return (
+    <View style={[styles.hero, style]}>
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id="heroBg" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={C.heroFrom} />
+            <Stop offset="1" stopColor={C.heroTo} />
+          </LinearGradient>
+          <RadialGradient id="heroGlow" cx="0.95" cy="0" r="0.75">
+            <Stop offset="0" stopColor={glow} stopOpacity="0.26" />
+            <Stop offset="1" stopColor={glow} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroBg)" />
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroGlow)" />
+      </Svg>
+      {children}
+    </View>
+  );
+}
+
 
 export function Row({ children, style, gap = S.sm }: { children: ReactNode; style?: StyleProp<ViewStyle>; gap?: number }) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>{children}</View>;
@@ -216,21 +326,32 @@ export function Button({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { scale, pressIn, pressOut } = useSpringPress(0.96);
   const fg = variant === 'primary' ? C.goldInk : variant === 'danger' ? C.coral : C.text;
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={onPress}
+      accessibilityState={{ disabled: !!disabled }}
+      onPress={() => {
+        if (variant === 'primary') tap();
+        onPress();
+      }}
+      onPressIn={pressIn}
+      onPressOut={pressOut}
       disabled={disabled}
-      style={({ pressed }) => [
-        styles.btn,
-        variant === 'primary' && { backgroundColor: C.gold },
-        variant !== 'primary' && { borderWidth: 1, borderColor: variant === 'danger' ? 'rgba(255,122,107,.5)' : C.lineStrong },
-        (pressed || disabled) && { opacity: disabled ? 0.45 : 0.85 },
-        style,
-      ]}>
-      {icon ? <Ionicons name={icon} size={16} color={fg} /> : null}
-      <Text style={[styles.btnText, { color: fg }]}>{label}</Text>
+      style={style}>
+      <Animated.View
+        style={[
+          styles.btn,
+          variant === 'primary' && styles.btnPrimary,
+          variant === 'ghost' && styles.btnGhost,
+          variant === 'danger' && styles.btnDanger,
+          disabled && { opacity: 0.4 },
+          { transform: [{ scale }] },
+        ]}>
+        {icon ? <Ionicons name={icon} size={17} color={fg} /> : null}
+        <Text style={[styles.btnText, { color: fg }]}>{label}</Text>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -372,12 +493,15 @@ export function Chips<V extends string | number>({
     return (
       <Pressable
         key={String(o.value)}
-        onPress={() => onChange(o.value)}
+        onPress={() => {
+          tap();
+          onChange(o.value);
+        }}
         accessibilityRole="button"
         accessibilityState={{ selected: on }}
-        style={[styles.chip, on && { backgroundColor: tint.gold, borderColor: C.gold }]}>
-        {o.icon ? <Ionicons name={o.icon} size={14} color={on ? C.gold : (o.color ?? C.muted)} /> : null}
-        <Text style={[styles.chipText, on && { color: C.gold }]}>{o.label}</Text>
+        style={({ pressed }) => [styles.chip, on && { backgroundColor: C.gold, borderColor: C.gold }, pressed && !on && { backgroundColor: C.lineStrong }]}>
+        {o.icon ? <Ionicons name={o.icon} size={14} color={on ? C.goldInk : (o.color ?? C.muted)} /> : null}
+        <Text style={[styles.chipText, on && { color: C.goldInk, fontFamily: F.bodySemi }]}>{o.label}</Text>
       </Pressable>
     );
   });
@@ -417,18 +541,57 @@ const text = StyleSheet.create({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
-  scroll: { paddingHorizontal: S.lg, paddingTop: S.sm, paddingBottom: 48, alignItems: 'center' },
+  scroll: { paddingHorizontal: S.lg, paddingTop: S.sm, paddingBottom: TAB_SPACE, alignItems: 'center' },
   content: { width: '100%', maxWidth: MAX_WIDTH, gap: S.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: S.sm, marginBottom: S.xs, minHeight: 44 },
-  backBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
-  card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, gap: S.sm },
-  cardInner: { backgroundColor: C.surface2, borderRadius: R.md, padding: S.md },
-  cardInsight: { borderWidth: 1, borderColor: 'rgba(242,181,68,0.35)', backgroundColor: '#1A2536' },
-  cardAlert: { borderWidth: 1, borderColor: 'rgba(255,122,107,0.45)' },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+  topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    backgroundColor: 'rgba(18,13,28,0.95)',
+    borderBottomWidth: 1,
+    borderBottomColor: C.line,
+  },
+  topBarInner: {
+    width: '100%',
+    maxWidth: MAX_WIDTH + S.lg * 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: S.sm,
+    paddingHorizontal: S.lg,
+    paddingVertical: 8,
+  },
+  card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, gap: S.sm, borderWidth: 1, borderColor: C.line },
+  cardInner: { backgroundColor: C.surface2, borderRadius: R.md, padding: S.md, borderColor: 'transparent' },
+  cardInsight: { borderWidth: 1, borderColor: 'rgba(200,245,90,0.35)', backgroundColor: '#1E1A2A' },
+  cardAlert: { borderWidth: 1, borderColor: 'rgba(255,94,134,0.5)' },
+  hero: { borderRadius: R.xl, padding: S.xl, gap: S.sm, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(199,146,255,0.22)' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: R.pill, alignSelf: 'flex-start' },
   pillText: { fontFamily: F.bodySemi, fontSize: 11 },
-  btn: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 13, paddingHorizontal: 16, borderRadius: R.md },
-  btnText: { fontFamily: F.bodySemi, fontSize: 14 },
+  btn: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', minHeight: 50, paddingHorizontal: 18, borderRadius: R.pill },
+  btnPrimary: {
+    backgroundColor: C.gold,
+    shadowColor: C.gold,
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  btnGhost: { backgroundColor: C.surface2, borderWidth: 1, borderColor: C.lineStrong },
+  btnDanger: { backgroundColor: tint.coral, borderWidth: 1, borderColor: 'rgba(255,94,134,0.45)' },
+  btnText: { fontFamily: F.bodySemi, fontSize: 15, letterSpacing: 0.1 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 10 },
   listRowBorder: { borderBottomWidth: 1, borderBottomColor: C.line },
   input: {
@@ -454,5 +617,5 @@ const styles = StyleSheet.create({
     backgroundColor: C.surface2,
   },
   chipText: { fontFamily: F.bodyMedium, fontSize: 13, color: C.text },
-  check: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: '#3A5578', alignItems: 'center', justifyContent: 'center' },
+  check: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
 });

@@ -14,6 +14,7 @@ export * from './advisor';
 export * from './state';
 export * from './backup';
 export * from './sync';
+export * from './start';
 export * from './banks';
 export * from './import/parsers';
 export * from './import/dedup';

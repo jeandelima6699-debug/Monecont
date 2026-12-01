@@ -91,7 +91,7 @@ export default function Contas() {
       <Button label="Nova conta avulsa" icon="add" onPress={() => router.push('/conta-form')} />
       <Button label="Gerenciar despesas fixas" icon="repeat" variant="ghost" onPress={() => router.push('/fixas')} />
       <T variant="small">
-        Marcar como paga cria o lançamento automaticamente. Se a conta aparecer depois no extrato importado, o app reconhece e não duplica.
+        Marcar como paga cria o lançamento automaticamente.
       </T>
     </Screen>
   );

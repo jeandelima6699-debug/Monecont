@@ -2,12 +2,28 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
-import { bankById, committedLimit, dateInMonth, formatBRL, formatDateBR, guessBank, invoiceFor, moneyOverview, monthLabel, weeklyMissions, type FinanceState } from '@/core';
+import {
+  bankById,
+  committedLimit,
+  dateInMonth,
+  formatBRL,
+  formatDateBR,
+  guessBank,
+  habitJourney,
+  invoiceFor,
+  JOURNEY_DAYS,
+  moneyOverview,
+  monthLabel,
+  startingPoint,
+  weeklyMissions,
+  type FinanceState,
+} from '@/core';
 import { useOverview } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
 import { BankBadge } from '@/ui/bank';
 import { ScoreRing } from '@/ui/charts';
-import { Bar, Card, Money, Pill, Row, Screen, SectionHeader, Spread, T, ListRow } from '@/ui/components';
+import { Bar, Button, Card, HeroCard, ListRow, Money, Pill, Row, Screen, SectionHeader, Spread, T } from '@/ui/components';
+import { SpendingDonut } from '@/ui/spending';
 import { C, S } from '@/ui/theme';
 
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -15,6 +31,7 @@ const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', '
 export default function Home() {
   const s = useFinance();
   const o = useOverview();
+  const state = s as FinanceState;
   const d = new Date();
   const greeting = `${WEEKDAYS[d.getDay()]}, ${d.getDate()} de ${monthLabel(o.month, true)}`;
   const insight = o.insights[0];
@@ -23,73 +40,153 @@ export default function Home() {
   const mission = missions.find((m) => !m.done) ?? missions[0];
   const review = s.transactions.filter((t) => t.needsReview).length;
   const st = o.status;
-  const state = s as FinanceState;
+  const start = startingPoint(state, o.todayISO);
+  const journey = habitJourney(state, o.todayISO);
   const money = moneyOverview(state);
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const heroLabel = !start.active
+    ? `Livre para gastar em ${monthLabel(o.month, true)}`
+    : start.untilIncome
+      ? `Livre até o salário (${formatDateBR(start.endDate).slice(0, 5)})`
+      : `Livre até dia ${Number(start.endDate.slice(8))}`;
   const cardRows = s.cards.map((card) => {
     const lim = committedLimit(state, card, o.todayISO);
     const inv = invoiceFor(state, card, lim.accumulatingMonth);
     return { card, total: Math.abs(inv.total), due: dateInMonth(lim.accumulatingMonth, card.dueDay), ratio: lim.ratio };
   });
 
+  // Número principal: no primeiro mês, parte do saldo de hoje; depois, o orçamento do mês.
+  const free = start.active ? start.free : st.freeToSpend;
+  const daysLeft = start.active ? start.daysLeft : st.daysLeft + 1;
+  const perDay = start.active ? start.perDay : free > 0 ? Math.floor(free / Math.max(1, daysLeft)) : 0;
+  const todayRatio = perDay > 0 ? start.spentToday / perDay : start.spentToday > 0 ? 1 : 0;
+
   return (
     <Screen>
       <Spread style={{ marginTop: S.sm }}>
-        <View>
+        <View style={{ flex: 1 }}>
           <T variant="small">{greeting}</T>
           <T variant="title">{s.profile.name ? `Olá, ${s.profile.name}` : 'Olá'}</T>
         </View>
         <Row>
-          <Pill tone="gold">{`Nv ${o.level.level} · ${o.score.league}`}</Pill>
-          <Pressable onPress={() => router.push('/ajustes')} hitSlop={10} accessibilityLabel="Ajustes">
-            <Ionicons name="settings-outline" size={20} color={C.muted} />
+          <Pill tone="gold" icon="flash">{`Nv ${o.level.level}`}</Pill>
+          <Pressable onPress={() => router.push('/ajustes')} hitSlop={10} accessibilityLabel="Ajustes" style={{ padding: 6, borderRadius: 12, backgroundColor: C.surface }}>
+            <Ionicons name="settings-outline" size={19} color={C.muted} />
           </Pressable>
         </Row>
       </Spread>
 
-
-      <Card>
+      <HeroCard>
         <Spread>
-          <T variant="small">{money.lines.length > 1 ? `Seu dinheiro em ${money.lines.length} contas` : 'Seu dinheiro hoje'}</T>
-          <Pressable onPress={() => router.push('/conta-bancaria')} hitSlop={8} accessibilityRole="button">
-            <T variant="small" color={C.gold}>+ conta</T>
-          </Pressable>
+          <T variant="small" color={C.text}>{heroLabel}</T>
+          {start.active ? <Pill tone="purple" icon="flag">ponto de partida</Pill> : null}
         </Spread>
-        <Money value={money.total} big color={money.total < 0 ? C.coral : C.text} />
-        {money.lines.length > 1 ? (
-          <View>
-            {money.lines.map((l, i) => (
-              <ListRow
-                key={l.account.id}
-                last={i === money.lines.length - 1}
-                leading={<BankBadge bank={l.bank} size={30} />}
-                title={l.account.name}
-                subtitle={l.bank && l.bank.name !== l.account.name ? l.bank.name : undefined}
-                right={<Money value={l.balance} color={l.balance < 0 ? C.coral : C.text} />}
-                onPress={() => router.push({ pathname: '/conta-bancaria', params: { id: l.account.id } })}
-              />
-            ))}
+        <Money value={free} big color={free < 0 ? C.coral : C.gold} style={{ fontSize: 38 }} />
+        {free > 0 ? (
+          <T variant="bodyStrong">
+            ≈ {formatBRL(perDay)} por dia <T variant="muted">{daysLeft === 1 ? 'hoje' : `nos próximos ${daysLeft} dias`}</T>
+          </T>
+        ) : (
+          <T variant="bodyStrong" color={C.coral}>{start.untilIncome ? 'O que vence até o salário' : 'O que vence até o fim do mês'} passa do que você tem. Veja as contas abaixo.</T>
+        )}
+        {perDay > 0 && (
+          <View style={{ gap: 6, marginTop: S.xs }}>
+            <Bar value={todayRatio} color={todayRatio > 1 ? C.coral : todayRatio > 0.8 ? C.gold : C.mint} height={10} />
+            <Spread>
+              <T variant="small" color={C.text}>Hoje: {formatBRL(start.spentToday)} de {formatBRL(perDay)}</T>
+              <T variant="small">{todayRatio > 1 ? 'passou do dia, sem drama' : todayRatio > 0 ? 'no ritmo' : 'nada gasto ainda'}</T>
+            </Spread>
           </View>
-        ) : money.lines[0] ? (
-          <Pressable onPress={() => router.push({ pathname: '/conta-bancaria', params: { id: money.lines[0].account.id } })}>
-            <Row gap={S.sm}>
-              <BankBadge bank={money.lines[0].bank} size={22} />
-              <T variant="small">{money.lines[0].account.name}</T>
+        )}
+        <T variant="small" color={C.muted}>
+          {start.active
+            ? `Começamos de hoje: ${formatBRL(start.balanceNow)} nas contas${start.incomeAhead ? ` + ${formatBRL(start.incomeAhead)} a receber` : ''}${start.billsAhead ? ` − ${formatBRL(start.billsAhead)} a vencer` : ''}${start.goalsAhead ? ` − ${formatBRL(start.goalsAhead)} das metas` : ''}.`
+            : `Renda ${formatBRL(st.income)} − ${formatBRL(st.committed)} já comprometidos − ${formatBRL(st.variableSpent)} gastos.`}
+        </T>
+      </HeroCard>
+
+      {!journey.done && (
+        <Card>
+          <Spread>
+            <View style={{ flex: 1 }}>
+              <T variant="small">Sua base</T>
+              <T variant="h3">{`Dia ${journey.day} de ${JOURNEY_DAYS} · ${plural(journey.loggedDays, 'dia registrado', 'dias registrados')}`}</T>
+            </View>
+            <Ionicons name="leaf" size={22} color={C.mint} />
+          </Spread>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: S.xs }}>
+            {Array.from({ length: JOURNEY_DAYS }, (_, i) => {
+              const c = journey.calendar[i];
+              const isToday = i === journey.day - 1;
+              return (
+                <View
+                  key={i}
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: 6,
+                    backgroundColor: c?.logged ? C.gold : c ? C.surface2 : 'transparent',
+                    borderWidth: 1.5,
+                    borderColor: isToday ? C.gold : c ? C.lineStrong : C.line,
+                  }}
+                />
+              );
+            })}
+          </View>
+          {journey.next ? (
+            <T variant="small">
+              {`${journey.next.days - journey.loggedDays === 1 ? 'Falta' : 'Faltam'} ${plural(journey.next.days - journey.loggedDays, 'dia', 'dias')} com registro para destravar ${journey.next.reward}.`}
+            </T>
+          ) : (
+            <T variant="small" color={C.mint}>Base completa: o consultor já usa os seus números reais.</T>
+          )}
+          {journey.todayLogged ? (
+            <Row>
+              <Ionicons name="checkmark-circle" size={18} color={C.mint} />
+              <T variant="small" color={C.mint}>Hoje já está registrado. Constância vale mais que perfeição.</T>
             </Row>
-          </Pressable>
-        ) : null}
+          ) : (
+            <Button label="Registrar o dia de hoje" icon="add" onPress={() => router.push('/lancar')} />
+          )}
+        </Card>
+      )}
+
+      <SpendingDonut state={state} month={o.month} onEmpty={() => router.push('/lancar')} />
+
+      <SectionHeader title={money.lines.length > 1 ? `Seu dinheiro em ${money.lines.length} contas` : 'Seu dinheiro'} action="+ conta" onAction={() => router.push('/conta-bancaria')} />
+      <Card>
+        <Money value={money.total} big color={money.total < 0 ? C.coral : C.text} />
+        {money.lines.map((l, i) => (
+          <ListRow
+            key={l.account.id}
+            last={i === money.lines.length - 1}
+            leading={<BankBadge bank={l.bank} size={30} />}
+            title={l.account.name}
+            subtitle={l.bank && l.bank.name !== l.account.name ? l.bank.name : 'toque para corrigir o saldo'}
+            right={<Money value={l.balance} color={l.balance < 0 ? C.coral : C.text} />}
+            onPress={() => router.push({ pathname: '/conta-bancaria', params: { id: l.account.id } })}
+          />
+        ))}
       </Card>
 
+      <SectionHeader title="Próximas contas" action="ver todas" onAction={() => router.push('/contas')} />
       <Card>
-        <T variant="small">Livre para gastar em {monthLabel(o.month, true)}</T>
-        <Money value={st.freeToSpend} big color={st.freeToSpend < 0 ? C.coral : C.text} />
-        <Bar value={st.usedRatio} color={st.usedRatio > 0.9 ? C.coral : st.usedRatio > 0.7 ? C.gold : C.mint} />
-        <Spread>
-          <T variant="small">{Math.round(Math.min(st.usedRatio, 9.99) * 100)}% do variável usado</T>
-          <T variant="small">{st.daysLeft} dias restantes</T>
-        </Spread>
-        <T variant="small" color={C.faint}>
-          Renda {formatBRL(st.income)} menos {formatBRL(st.committed)} já comprometidos (fixas, parcelas, contas e metas).
-        </T>
+        {next.length === 0 ? (
+          <ListRow last icon="repeat" iconColor={C.gold} title="Cadastre suas contas fixas" subtitle="Aluguel, internet, academia: o app lembra antes de vencer" onPress={() => router.push('/fixa-form')} />
+        ) : (
+          next.map((p, i) => (
+            <ListRow
+              key={p.key}
+              last={i === next.length - 1}
+              icon={p.kind === 'fatura' ? 'card' : p.kind === 'fixa' ? 'repeat' : 'receipt'}
+              iconColor={p.overdue ? C.coral : p.kind === 'fatura' ? C.blue : C.gold}
+              title={p.name}
+              subtitle={p.overdue ? `Atrasada desde ${formatDateBR(p.dueDate)}` : `Vence ${formatDateBR(p.dueDate)}`}
+              right={<Money value={p.amount} color={p.overdue ? C.coral : C.text} />}
+              onPress={() => router.push('/contas')}
+            />
+          ))
+        )}
       </Card>
 
       <SectionHeader title="Cartões" action={s.cards.length ? 'ver todos' : undefined} onAction={() => router.push('/cartoes')} />
@@ -109,20 +206,9 @@ export default function Home() {
           icon="add"
           iconColor={C.gold}
           title={s.cards.length ? 'Adicionar outro cartão' : 'Adicionar cartão de crédito'}
-          subtitle={s.cards.length ? undefined : 'Veja faturas futuras, parcelas e o melhor dia de compra'}
+          subtitle={s.cards.length ? undefined : 'Faturas futuras, parcelas e o melhor dia de compra'}
           onPress={() => router.push('/cartao-form')}
         />
-      </Card>
-
-      <Card onPress={() => router.push('/indice')}>
-        <Row gap={S.lg}>
-          <ScoreRing score={o.score.total} />
-          <View style={{ flex: 1, gap: 4 }}>
-            <T variant="small">Índice Monecont</T>
-            <T variant="bodyStrong">{scoreLabel(o.score.total)}</T>
-            <T variant="small">Toque para ver o que compõe sua nota.</T>
-          </View>
-        </Row>
       </Card>
 
       {review > 0 && (
@@ -141,50 +227,35 @@ export default function Home() {
         <Card variant="insight" onPress={() => router.push((insight.action?.route ?? '/consultor') as Href)}>
           <Spread>
             <Pill tone="gold" icon="sparkles">Consultor</Pill>
-            <T variant="small">insight do dia</T>
+            <T variant="small">conselho do dia</T>
           </Spread>
           <T variant="bodyStrong">{insight.title}</T>
           <T variant="muted">{insight.body}</T>
         </Card>
       )}
 
-      <SectionHeader title="Próximas contas" action="ver todas" onAction={() => router.push('/contas')} />
-      <Card>
-        {next.length === 0 ? (
-          <T variant="muted">Nada vencendo agora. Cadastre suas contas fixas para receber lembretes.</T>
-        ) : (
-          next.map((p, i) => (
-            <ListRow
-              key={p.key}
-              last={i === next.length - 1}
-              icon={p.kind === 'fatura' ? 'card' : p.kind === 'fixa' ? 'repeat' : 'receipt'}
-              iconColor={p.overdue ? C.coral : p.kind === 'fatura' ? C.blue : C.gold}
-              title={p.name}
-              subtitle={p.overdue ? `Atrasada desde ${formatDateBR(p.dueDate)}` : `Vence ${formatDateBR(p.dueDate)}`}
-              right={<Money value={p.amount} color={p.overdue ? C.coral : C.text} />}
-              onPress={() => router.push('/contas')}
-            />
-          ))
-        )}
-      </Card>
-
-      {mission && (
-        <Card variant="inner" onPress={() => router.push('/metas')}>
-          <Spread>
-            <T variant="bodyStrong" style={{ flex: 1 }}>
-              Missão · {mission.title}
-            </T>
-            <Pill tone={mission.done ? 'mint' : 'gold'}>{mission.done ? 'feita' : `+${mission.xp} XP`}</Pill>
-          </Spread>
-          <Bar value={mission.current / mission.target} color={C.gold} />
+      <Row gap={S.md} style={{ alignItems: 'stretch' }}>
+        <Card onPress={() => router.push('/indice')} style={{ flex: 1, alignItems: 'center' }}>
+          <ScoreRing score={o.score.total} size={72} />
+          <T variant="small">Índice Monecont</T>
         </Card>
-      )}
+        {mission && (
+          <Card onPress={() => router.push('/metas')} style={{ flex: 1.4, justifyContent: 'space-between' }}>
+            <Spread>
+              <T variant="small">Missão da semana</T>
+              <Pill tone={mission.done ? 'mint' : 'gold'}>{mission.done ? 'feita' : `+${mission.xp} XP`}</Pill>
+            </Spread>
+            <T variant="bodyStrong" numberOfLines={2}>{mission.title}</T>
+            <Bar value={mission.current / mission.target} color={C.gold} />
+          </Card>
+        )}
+      </Row>
 
       <Row gap={S.sm}>
         <Shortcut icon="list" label="Extrato" href="/extrato" />
-        <Shortcut icon="card" label="Cartões" href="/cartoes" />
         <Shortcut icon="repeat" label="Fixas" href="/fixas" />
-        <Shortcut icon="cloud-upload" label="Importar" href="/importar" />
+        <Shortcut icon="card" label="Cartões" href="/cartoes" />
+        <Shortcut icon="calculator" label="Posso comprar?" href="/simulador" />
       </Row>
     </Screen>
   );
@@ -194,14 +265,9 @@ function Shortcut({ icon, label, href }: { icon: React.ComponentProps<typeof Ion
   return (
     <Card onPress={() => router.push(href)} style={{ flex: 1, alignItems: 'center', paddingVertical: S.md, paddingHorizontal: S.xs, gap: 6 }}>
       <Ionicons name={icon} size={20} color={C.gold} />
-      <T variant="small" color={C.text}>{label}</T>
+      <T variant="small" color={C.text} style={{ textAlign: 'center' }} numberOfLines={1}>
+        {label}
+      </T>
     </Card>
   );
-}
-
-function scoreLabel(score: number) {
-  if (score >= 850) return 'Saúde financeira excelente';
-  if (score >= 650) return 'Saúde financeira boa';
-  if (score >= 400) return 'Em construção';
-  return 'Começando a base';
 }

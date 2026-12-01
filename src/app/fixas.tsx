@@ -65,11 +65,10 @@ export default function Fixas() {
       {expenses.length ? (
         <Card>{expenses.map(row)}</Card>
       ) : (
-        <Empty icon="repeat" title="Nenhuma despesa fixa" body="Aluguel, internet, academia, assinaturas... Importe o extrato e o app encontra sozinho." />
+        <Empty icon="repeat" title="Nenhuma despesa fixa" body="Aluguel, internet, academia, assinaturas... Cadastre uma vez e o app lembra todo mês." />
       )}
 
       <Button label="Adicionar fixa" icon="add" onPress={() => router.push('/fixa-form')} />
-      <Button label="Encontrar no extrato" icon="cloud-upload" variant="ghost" onPress={() => router.push('/importar')} />
     </Screen>
   );
 }

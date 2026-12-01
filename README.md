@@ -23,13 +23,13 @@ O app começa com uma abertura que explica como funciona e um cadastro de 4 pass
 
 | Área | O que faz |
 |---|---|
-| Boas-vindas | Abertura explicativa, objetivo, salário (vira receita fixa), várias contas e cartões com o banco de cada um. Restaura backup. Começa importando extrato ou do zero |
-| Importar extrato | Lê **OFX**, **CSV** e **PDF** (no site; PDF com senha pede a senha, que não fica salva) (vários layouts de bancos, `;` ou `,`, débito/crédito separados, fatura de cartão). Categoriza, detecta contas fixas e parcelas (`07/10`), ignora o que já existe. Reimportar nunca duplica, e lançamentos feitos à mão são reconhecidos |
+| Boas-vindas | Abertura explicativa, objetivo, salário (vira receita fixa), várias contas e cartões com o banco de cada um. Restaura backup. Termina em "Seu ponto de partida é hoje" |
+| Importar extrato | **Fora da interface por enquanto** (o código continua em `src/core/import`). Lê **OFX**, **CSV** e **PDF** (no site; PDF com senha pede a senha, que não fica salva) (vários layouts de bancos, `;` ou `,`, débito/crédito separados, fatura de cartão). Categoriza, detecta contas fixas e parcelas (`07/10`), ignora o que já existe. Reimportar nunca duplica, e lançamentos feitos à mão são reconhecidos |
 | Revisão | Confirma só o que o app teve dúvida. Ele aprende a categoria de cada estabelecimento |
-| Lançar | Valor, categoria sugerida, conta ou cartão, compra parcelada, "Repete todo mês" (salário, aluguel viram fixas) |
+| Lançar | Botão do meio: valor e categoria (as mais usadas primeiro). "Mais opções": conta ou cartão, compra parcelada, "Repete todo mês" (salário, aluguel viram fixas) |
 | Contas e bancos | Cada conta e cartão tem banco (nome e cor, sem logo). O Início mostra o total e cada conta separada |
 | Planos | Grátis e Pro (em breve), com o que cada um inclui |
-| Início | Índice Monecont (0–1000), "livre para gastar" no mês, conselho do dia, próximas contas, missão |
+| Início | Ponto de partida (quem começa no meio do mês parte do saldo de hoje até o fim do mês ou até o próximo salário, com valor por dia), jornada de 30 dias de registro, pizza de gastos por categoria, contas, cartões, Índice Monecont, conselho do dia, missão |
 | Linha do tempo | 12 meses projetados (renda − fixas − parcelas − contas − metas − variável), alerta de mês negativo, folgas quando parcelamentos acabam, cenários de corte |
 | Cartões | Fatura acumulando, faturas futuras, limite comprometido, parcelamentos, melhor dia de compra |
 | Contas a pagar | Fixas, faturas e contas avulsas com status. "Paguei" cria o lançamento. Lembretes no celular (antes e no dia) |

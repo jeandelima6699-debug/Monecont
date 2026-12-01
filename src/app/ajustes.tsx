@@ -85,26 +85,8 @@ export default function Ajustes() {
         <ListRow icon="card" iconColor={C.blue} title="Cartões" onPress={() => router.push('/cartoes')} />
         <ListRow icon="repeat" iconColor={C.gold} title="Despesas e receitas fixas" onPress={() => router.push('/fixas')} />
         <ListRow icon="calendar" iconColor={C.gold} title="Contas a pagar" onPress={() => router.push('/contas')} />
-        <ListRow icon="cloud-upload" iconColor={C.mint} title="Importar extrato" onPress={() => router.push('/importar')} last />
+        <ListRow icon="list" iconColor={C.mint} title="Extrato" onPress={() => router.push('/extrato')} last />
       </Card>
-
-      {s.imports.length > 0 && (
-        <>
-          <SectionHeader title="Importações" />
-          <Card>
-            {s.imports.slice(0, 8).map((i, k) => (
-              <ListRow
-                key={i.id}
-                last={k === Math.min(s.imports.length, 8) - 1}
-                icon="document-text"
-                iconColor={C.muted}
-                title={i.fileName}
-                subtitle={`${formatDateBR(i.importedAt.slice(0, 10))} · ${i.added} novas, ${i.duplicates} repetidas`}
-              />
-            ))}
-          </Card>
-        </>
-      )}
 
       <SectionHeader title="Seus dados" />
       <Card>

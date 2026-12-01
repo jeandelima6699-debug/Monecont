@@ -49,7 +49,7 @@ export default function Extrato() {
       <T variant="small">Parcelas de cartão aparecem na linha do tempo e no total por categoria. Pagamentos de fatura e aplicações não contam como gasto.</T>
 
       {list.length === 0 ? (
-        <Empty icon="receipt" title="Nada por aqui" body="Nenhuma transação neste mês. Lance um gasto ou importe o extrato." action="Lançar" onAction={() => router.push('/lancar')} />
+        <Empty icon="receipt" title="Nada por aqui" body="Nenhuma transação neste mês. Lance um gasto pelo botão do meio." action="Lançar" onAction={() => router.push('/lancar')} />
       ) : (
         [...groups.entries()].map(([date, items]) => (
           <View key={date} style={{ gap: 6 }}>

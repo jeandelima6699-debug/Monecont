@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, View } from 'react-native';
 
 import { addDays, categorize, dayOf, formatBRL, invoiceDueMonth, matchRecurrence, monthYearLabel, splitInstallments, type ID } from '@/core';
 import { useToday } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
-import { Button, Card, Chips, Field, IconBadge, MoneyField, Row, Screen, T, type IconName } from '@/ui/components';
-import { C, S } from '@/ui/theme';
+import { Button, Card, Chips, Field, MoneyField, Row, Screen, T, tap, type IconName } from '@/ui/components';
+import { C, S, tint } from '@/ui/theme';
 
 type Kind = 'despesa' | 'receita';
 
@@ -25,8 +26,20 @@ export default function Lancar() {
   const [repeat, setRepeat] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [formKey, setFormKey] = useState(0);
+  const [more, setMore] = useState(false);
+  const [allCats, setAllCats] = useState(false);
 
-  const cats = s.categories.filter((c) => (kind === 'receita' ? c.group === 'renda' : c.group === 'essencial' || c.group === 'estilo'));
+  const usage = useMemo(() => {
+    const m = new Map<ID, number>();
+    for (const t of s.transactions) m.set(t.categoryId, (m.get(t.categoryId) ?? 0) + 1);
+    return m;
+  }, [s.transactions]);
+  // As mais usadas primeiro: quem lança todo dia acha a categoria sem procurar.
+  const cats = s.categories
+    .filter((c) => (kind === 'receita' ? c.group === 'renda' : c.group === 'essencial' || c.group === 'estilo'))
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => (usage.get(b.c.id) ?? 0) - (usage.get(a.c.id) ?? 0) || a.i - b.i)
+    .map((x) => x.c);
   const guess = useMemo(() => (description.trim().length > 2 ? categorize(description, kind === 'despesa' ? -1 : 1, s.rules) : null), [description, kind, s.rules]);
   const effectiveCategory = touchedCategory ? categoryId : (guess && cats.some((c) => c.id === guess.categoryId) ? guess.categoryId : categoryId);
 
@@ -57,6 +70,7 @@ export default function Lancar() {
       cardId: isCard ? source.slice(5) : undefined,
       installments: isCard && kind === 'despesa' ? installments : 1,
     });
+    tap('success');
     setSavedMsg(
       installments > 1 && isCard
         ? `Parcelado em ${installments}x de ${formatBRL(splitInstallments(amount, installments)[1])}. Já está na sua linha do tempo.`
@@ -70,26 +84,28 @@ export default function Lancar() {
     setTouchedCategory(false);
     setInstallments(1);
     setRepeat(false);
+    setMore(false);
     setFormKey((k) => k + 1);
   };
 
-  return (
-    <Screen title="Lançar" subtitle="Rápido: valor, categoria, pronto">
-      <Card onPress={() => router.push('/importar')} variant="insight">
-        <Row gap={S.md}>
-          <IconBadge icon="cloud-upload" color={C.gold} size={40} />
-          <View style={{ flex: 1 }}>
-            <T variant="bodyStrong">Importar extrato ou fatura</T>
-            <T variant="small">Prefere não anotar? Suba o arquivo do banco e o app faz o resto, sem duplicar nada.</T>
-          </View>
-        </Row>
-      </Card>
+  const shown = allCats ? cats : cats.slice(0, 8);
+  const sourceLabel = sources.find((x) => x.value === source)?.label;
 
+  return (
+    <Screen title="Lançar" subtitle="Valor, categoria, pronto">
+      {savedMsg ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: S.sm, padding: S.md, borderRadius: 16, backgroundColor: tint.mint, borderWidth: 1, borderColor: C.mint + '55' }}>
+          <Ionicons name="checkmark-circle" size={20} color={C.mint} />
+          <T color={C.text} style={{ flex: 1 }}>
+            {savedMsg}
+          </T>
+        </View>
+      ) : null}
       <Card key={formKey}>
         <Chips
           options={[
-            { value: 'despesa', label: 'Despesa', icon: 'arrow-down' },
-            { value: 'receita', label: 'Receita', icon: 'arrow-up' },
+            { value: 'despesa', label: 'Gastei', icon: 'arrow-down' },
+            { value: 'receita', label: 'Recebi', icon: 'arrow-up' },
           ]}
           value={kind}
           onChange={(k) => {
@@ -98,92 +114,139 @@ export default function Lancar() {
             if (k === 'receita' && source.startsWith('card:') && s.accounts[0]) setSource(`acc:${s.accounts[0].id}`);
             setCategoryId(undefined);
             setTouchedCategory(false);
+            setAllCats(false);
           }}
         />
-        <MoneyField label="Valor" value={amount} onChange={setAmount} big />
-        <Field label="Descrição" value={description} onChangeText={setDescription} placeholder={kind === 'despesa' ? 'Ex.: iFood, mercado, Uber' : 'Ex.: salário, freela'} />
+        <MoneyField label="Quanto" value={amount} onChange={setAmount} big />
 
-        <T variant="label">Categoria{guess && !touchedCategory && effectiveCategory === guess.categoryId ? ' · sugerida' : ''}</T>
-        <Chips
-          options={cats.map((c) => ({ value: c.id, label: c.name, icon: c.icon as IconName, color: c.color }))}
-          value={effectiveCategory}
-          onChange={(v) => {
-            setCategoryId(v);
-            setTouchedCategory(true);
-          }}
-        />
+        <T variant="label">{`Categoria${guess && !touchedCategory && effectiveCategory === guess.categoryId ? ' · sugerida' : ''}`}</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {shown.map((c) => {
+            const on = effectiveCategory === c.id;
+            return (
+              <Pressable
+                key={c.id}
+                onPress={() => {
+                  tap();
+                  setCategoryId(c.id);
+                  setTouchedCategory(true);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={c.name}
+                style={({ pressed }) => [
+                  {
+                    width: '23%',
+                    flexGrow: 1,
+                    minWidth: 70,
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingVertical: 12,
+                    paddingHorizontal: 4,
+                    borderRadius: 16,
+                    borderWidth: 1.5,
+                    borderColor: on ? c.color : C.line,
+                    backgroundColor: on ? c.color + '26' : C.surface2,
+                  },
+                  pressed && { opacity: 0.7 },
+                ]}>
+                <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.color + (on ? '' : '26') }}>
+                  <Ionicons name={c.icon as IconName} size={19} color={on ? C.bg : c.color} />
+                </View>
+                <T variant="small" color={on ? C.text : C.muted} numberOfLines={2} style={{ textAlign: 'center', fontSize: 11.5, lineHeight: 14, minHeight: 28 }}>
+                  {c.name}
+                </T>
+              </Pressable>
+            );
+          })}
+        </View>
+        {cats.length > 8 && (
+          <T variant="small" color={C.gold} style={{ textAlign: 'center' }} onPress={() => setAllCats(!allCats)}>
+            {allCats ? 'Mostrar menos' : `Ver todas as categorias (${cats.length})`}
+          </T>
+        )}
 
-        <T variant="label">Quando</T>
+        <Field label="O que foi (opcional)" value={description} onChangeText={setDescription} placeholder={kind === 'despesa' ? 'Ex.: almoço, Uber, farmácia' : 'Ex.: salário, freela'} />
+
         <Chips
           options={[
             { value: 'hoje', label: 'Hoje' },
             { value: 'ontem', label: 'Ontem' },
-            { value: 'outro', label: 'Outra data' },
+            { value: 'outro', label: 'Outra data', icon: 'calendar' },
           ]}
           value={when}
           onChange={setWhen}
         />
         {when === 'outro' && <Field label="Data (dd/mm/aaaa)" value={otherDate} onChangeText={setOtherDate} keyboardType="numbers-and-punctuation" />}
 
-        {sources.length > 0 && (
-          <>
-            <T variant="label">{kind === 'despesa' ? 'Pago com' : 'Recebido em'}</T>
-            <Chips options={kind === 'receita' ? sources.filter((x) => x.value.startsWith('acc:')) : sources} value={source} onChange={setSource} />
-          </>
-        )}
-
-        {isCard && card && kind === 'despesa' && (
-          <>
-            <T variant="label">Parcelas</T>
-            <Chips options={[1, 2, 3, 4, 5, 6, 10, 12].map((n) => ({ value: n, label: n === 1 ? 'À vista' : `${n}x` }))} value={installments} onChange={setInstallments} />
-            {date && (
-              <T variant="small">
-                {installments > 1 && amount > 0 ? `${installments}x de ${formatBRL(splitInstallments(amount, installments)[1])}, ` : ''}
-                primeira parcela na fatura de {monthYearLabel(invoiceDueMonth(card, date))}.
+        <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} hitSlop={6}>
+          <Row style={{ paddingVertical: 4 }}>
+            <Ionicons name={more ? 'chevron-up' : 'options-outline'} size={16} color={C.gold} />
+            <T variant="small" color={C.gold} style={{ flex: 1 }}>
+              {more ? 'Menos opções' : 'Mais opções'}
+            </T>
+            {!more && (
+              <T variant="small" numberOfLines={1}>
+                {[sourceLabel, parcelado ? `${installments}x` : null, repeat ? 'todo mês' : null].filter(Boolean).join(' · ')}
               </T>
             )}
-          </>
-        )}
+          </Row>
+        </Pressable>
 
-        {!parcelado && (
-          <>
-            <T variant="label">Frequência</T>
-            {existingFixed ? (
-              <T variant="small" color={C.mint}>
-                Já é {existingFixed.kind === 'receita' ? 'receita' : 'despesa'} fixa (“{existingFixed.name}”, todo dia {existingFixed.dayOfMonth}). Este lançamento entra como o pagamento do mês.
-              </T>
-            ) : (
+        {more && (
+          <View style={{ gap: S.sm }}>
+            {sources.length > 0 && (
               <>
-                <Chips
-                  options={[
-                    { value: 'uma', label: 'Só desta vez' },
-                    { value: 'mensal', label: 'Repete todo mês', icon: 'repeat' },
-                  ]}
-                  value={repeat ? 'mensal' : 'uma'}
-                  onChange={(v) => setRepeat(v === 'mensal')}
-                />
-                {repeat && date && (
+                <T variant="label">{kind === 'despesa' ? 'Pago com' : 'Recebido em'}</T>
+                <Chips options={kind === 'receita' ? sources.filter((x) => x.value.startsWith('acc:')) : sources} value={source} onChange={setSource} />
+              </>
+            )}
+
+            {isCard && card && kind === 'despesa' && (
+              <>
+                <T variant="label">Parcelas</T>
+                <Chips options={[1, 2, 3, 4, 5, 6, 10, 12].map((n) => ({ value: n, label: n === 1 ? 'À vista' : `${n}x` }))} value={installments} onChange={setInstallments} />
+                {date && (
                   <T variant="small">
-                    {kind === 'receita'
-                      ? `Vira receita fixa: o app conta com ela todo dia ${dayOf(date)} na linha do tempo e no “livre para gastar”.`
-                      : `Vira despesa fixa: entra todo dia ${dayOf(date)} nas contas a pagar, com lembrete.`}{' '}
-                    Dá para mudar em Fixas.
+                    {installments > 1 && amount > 0 ? `${installments}x de ${formatBRL(splitInstallments(amount, installments)[1])}, ` : ''}
+                    primeira parcela na fatura de {monthYearLabel(invoiceDueMonth(card, date))}.
                   </T>
                 )}
               </>
             )}
-          </>
+
+            {!parcelado &&
+              (existingFixed ? (
+                <T variant="small" color={C.mint}>
+                  Já é {existingFixed.kind === 'receita' ? 'receita' : 'despesa'} fixa (“{existingFixed.name}”, todo dia {existingFixed.dayOfMonth}). Este lançamento entra como o pagamento do mês.
+                </T>
+              ) : (
+                <>
+                  <Chips
+                    options={[
+                      { value: 'uma', label: 'Só desta vez' },
+                      { value: 'mensal', label: 'Repete todo mês', icon: 'repeat' },
+                    ]}
+                    value={repeat ? 'mensal' : 'uma'}
+                    onChange={(v) => setRepeat(v === 'mensal')}
+                  />
+                  {repeat && date && (
+                    <T variant="small">
+                      {kind === 'receita'
+                        ? `Vira receita fixa: o app conta com ela todo dia ${dayOf(date)}.`
+                        : `Vira despesa fixa: entra todo dia ${dayOf(date)} nas contas a pagar, com lembrete.`}{' '}
+                      Dá para mudar em Fixas.
+                    </T>
+                  )}
+                </>
+              ))}
+          </View>
         )}
 
-        <Button label="Salvar" onPress={save} disabled={!canSave} style={{ marginTop: S.sm }} />
+        <Button label={amount > 0 ? `Salvar ${formatBRL(amount)}` : 'Salvar'} icon="checkmark" onPress={save} disabled={!canSave} style={{ marginTop: S.xs }} />
         {!date && when === 'outro' ? <T variant="small" color={C.coral}>Data inválida. Use o formato dd/mm/aaaa.</T> : null}
       </Card>
 
-      {savedMsg ? (
-        <Card variant="inner">
-          <T color={C.mint}>{savedMsg}</T>
-        </Card>
-      ) : null}
 
       <Button label="Ver extrato completo" variant="ghost" icon="list" onPress={() => router.push('/extrato')} />
     </Screen>

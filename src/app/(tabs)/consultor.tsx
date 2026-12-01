@@ -69,14 +69,14 @@ export default function Consultor() {
             </T>
           </>
         ) : (
-          <T variant="muted">Cadastre sua renda (salário como receita fixa) ou importe um extrato para montar o plano.</T>
+          <T variant="muted">Cadastre sua renda (salário como receita fixa) para montar o plano.</T>
         )}
       </Card>
 
       <SectionHeader title="O que eu faria agora" />
       {o.insights.length === 0 ? (
         <Card>
-          <T variant="muted">Ainda tenho poucos dados. Importe um extrato ou lance seus gastos por alguns dias e eu começo a encontrar padrões.</T>
+          <T variant="muted">Ainda tenho poucos dados. Lance seus gastos por alguns dias e eu começo a encontrar padrões.</T>
         </Card>
       ) : (
         o.insights.map((i) => (

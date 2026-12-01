@@ -115,3 +115,64 @@ export function BalanceBars({
 function SvgGroup({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
+
+export interface DonutPart {
+  key: string;
+  value: number;
+  color: string;
+}
+
+/**
+ * Gráfico de pizza em rosca. Cada fatia é um arco do mesmo círculo, com um respiro entre elas.
+ * A fatia escolhida fica mais grossa e as outras apagam.
+ */
+export function Donut({
+  parts,
+  size = 184,
+  thickness = 22,
+  selected,
+  children,
+}: {
+  parts: DonutPart[];
+  size?: number;
+  thickness?: number;
+  selected?: string | null;
+  /** Conteúdo no miolo (total, ou a fatia escolhida). */
+  children?: React.ReactNode;
+}) {
+  const r = (size - thickness - 8) / 2;
+  const circ = 2 * Math.PI * r;
+  const total = parts.reduce((a, p) => a + Math.max(0, p.value), 0);
+  const gap = parts.length > 1 ? 3 : 0;
+  let offset = 0;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute' }}>
+        <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={C.track} strokeWidth={thickness} />
+        {total > 0 &&
+          parts.map((p) => {
+            const len = (Math.max(0, p.value) / total) * circ;
+            const dash = Math.max(0.1, len - gap);
+            const el = (
+              <Circle
+                key={p.key}
+                cx={size / 2}
+                cy={size / 2}
+                r={r}
+                fill="none"
+                stroke={p.color}
+                strokeWidth={selected === p.key ? thickness + 8 : thickness}
+                strokeDasharray={`${dash} ${circ - dash}`}
+                strokeDashoffset={-offset}
+                opacity={selected && selected !== p.key ? 0.3 : 1}
+                transform={`rotate(-90 ${size / 2} ${size / 2})`}
+              />
+            );
+            offset += len;
+            return el;
+          })}
+      </Svg>
+      {children}
+    </View>
+  );
+}

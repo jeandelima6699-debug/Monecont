@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { listPayments, today } from '@/core';
 import { syncReminders } from '@/lib/notifications';
@@ -47,20 +47,79 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: C.gold,
         tabBarInactiveTintColor: C.muted,
-        tabBarStyle: { backgroundColor: C.bg, borderTopColor: '#1E3150', ...(Platform.OS === 'web' ? { height: 64, paddingTop: 6, paddingBottom: 8 } : null) },
+        // Barra flutuante e arredondada, descolada da borda.
+        tabBarStyle: {
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          marginHorizontal: 14,
+          bottom: Platform.OS === 'web' ? 14 : 22,
+          height: 68,
+          paddingTop: 8,
+          paddingBottom: 10,
+          borderRadius: 26,
+          backgroundColor: 'rgba(28,21,41,0.97)',
+          borderTopWidth: 1,
+          borderWidth: 1,
+          borderColor: C.lineStrong,
+          borderTopColor: C.lineStrong,
+          shadowColor: '#000',
+          shadowOpacity: 0.45,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 8 },
+          elevation: 12,
+        },
         tabBarLabelStyle: { fontFamily: F.bodyMedium, fontSize: 11 },
         sceneStyle: { backgroundColor: C.bg },
       }}>
-      {TABS.map((t) => (
-        <Tabs.Screen
-          key={t.name}
-          name={t.name}
-          options={{
-            title: t.title,
-            tabBarIcon: ({ color, focused, size }) => <Ionicons name={focused ? t.iconOn : t.icon} size={size ?? 22} color={String(color)} />,
-          }}
-        />
-      ))}
+      {TABS.map((t) =>
+        t.name === 'lancar' ? (
+          <Tabs.Screen
+            key={t.name}
+            name={t.name}
+            options={{
+              title: t.title,
+              tabBarLabel: () => null,
+              tabBarIcon: ({ focused }) => (
+                // Botão central lima: lançar está sempre a um toque.
+                <View
+                  style={{
+                    width: 54,
+                    height: 54,
+                    borderRadius: 20,
+                    marginTop: -2,
+                    backgroundColor: C.gold,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transform: [{ rotate: focused ? '45deg' : '0deg' }],
+                    shadowColor: C.gold,
+                    shadowOpacity: 0.45,
+                    shadowRadius: 12,
+                    shadowOffset: { width: 0, height: 4 },
+                    elevation: 6,
+                  }}>
+                  <Ionicons name="add" size={30} color={C.goldInk} />
+                </View>
+              ),
+              tabBarAccessibilityLabel: 'Lançar gasto ou receita',
+            }}
+          />
+        ) : (
+          <Tabs.Screen
+            key={t.name}
+            name={t.name}
+            options={{
+              title: t.title,
+              tabBarIcon: ({ color, focused }) => (
+                <View style={{ alignItems: 'center', gap: 3 }}>
+                  <Ionicons name={focused ? t.iconOn : t.icon} size={22} color={String(color)} />
+                  <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: focused ? C.gold : 'transparent' }} />
+                </View>
+              ),
+            }}
+          />
+        ),
+      )}
     </Tabs>
   );
 }

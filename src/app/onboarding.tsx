@@ -80,8 +80,8 @@ const HOW: { title: string; body: string }[] = [
     body: "Contas, cartões e salário. Leva uns 2 minutos.",
   },
   {
-    title: "Traga o extrato do banco",
-    body: "O app categoriza, acha contas fixas e parcelas. Reimportar nunca duplica.",
+    title: "Comece de hoje",
+    body: "Não precisa olhar para trás. O app parte do seu saldo de hoje e te diz quanto dá para gastar por dia.",
   },
   {
     title: "Receba o seu plano",
@@ -164,7 +164,7 @@ export default function Onboarding() {
   const patchCard = (k: number, patch: Partial<CardDraft>) =>
     setCards((l) => l.map((c) => (c.key === k ? { ...c, ...patch } : c)));
 
-  const finish = (next: "/importar" | "/") => {
+  const finish = (next: "/") => {
     completeOnboarding({
       name: name.trim(),
       objective: objective ?? "controle",
@@ -469,8 +469,8 @@ export default function Onboarding() {
         ) : (
           <Card variant="inner">
             <T variant="small">
-              Sem problema. O app aprende sua renda média com os lançamentos e o
-              extrato.
+              Sem problema. O app aprende sua renda média com o que você for
+              lançando.
             </T>
           </Card>
         )}
@@ -647,31 +647,42 @@ export default function Onboarding() {
   return (
     <Screen>
       {header}
-      <T variant="title">Como prefere começar?</T>
+      <T variant="title">Seu ponto de partida é hoje</T>
       <T variant="muted">
-        Se você já está no meio do mês, o extrato poupa trabalho: o app lê tudo
-        e encontra suas contas fixas e parcelas.
+        Não importa se é dia 1 ou dia 20. O app começa pelo dinheiro que você
+        tem agora e mostra quanto dá para gastar por dia até o fim do mês.
       </T>
-      <Card onPress={() => finish("/importar")} variant="insight">
-        <Row gap={S.md}>
-          <IconBadge icon="cloud-upload" color={C.gold} size={42} />
-          <View style={{ flex: 1 }}>
-            <T variant="bodyStrong">Importar meu extrato</T>
-            <T variant="small">
-              Arquivo OFX ou CSV do app do banco. Recomendado.
-            </T>
-          </View>
-        </Row>
-      </Card>
-      <Card onPress={() => finish("/")}>
-        <Row gap={S.md}>
-          <IconBadge icon="create" color={C.blue} size={42} />
-          <View style={{ flex: 1 }}>
-            <T variant="bodyStrong">Começar do zero</T>
-            <T variant="small">Vou lançando meus gastos a partir de hoje.</T>
-          </View>
-        </Row>
-      </Card>
+      {[
+        {
+          icon: "flag" as IconName,
+          color: C.gold,
+          title: "Hoje é o dia 1",
+          body: "Seu saldo de agora é a linha de partida. O que passou, passou.",
+        },
+        {
+          icon: "add-circle" as IconName,
+          color: C.mint,
+          title: "Registre o dia a dia",
+          body: "Um toque no botão do meio: valor e categoria. Leva 10 segundos.",
+        },
+        {
+          icon: "leaf" as IconName,
+          color: C.purple,
+          title: "30 dias de base",
+          body: "Com um mês de registros, o consultor monta o plano com os seus números reais.",
+        },
+      ].map((h) => (
+        <Card key={h.title}>
+          <Row gap={S.md}>
+            <IconBadge icon={h.icon} color={h.color} size={42} />
+            <View style={{ flex: 1 }}>
+              <T variant="bodyStrong">{h.title}</T>
+              <T variant="small">{h.body}</T>
+            </View>
+          </Row>
+        </Card>
+      ))}
+      <Button label="Começar minha jornada" icon="arrow-forward" onPress={() => finish("/")} />
     </Screen>
   );
 }

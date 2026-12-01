@@ -180,7 +180,7 @@ export function weeklyMissions(state: FinanceState, todayISO: ISODate): Mission[
   all.push({
     id: 'registrar',
     title: 'Atualize seus gastos da semana',
-    description: 'Lance pelo app ou importe o extrato. Leva 5 minutos.',
+    description: 'Um toque no botão do meio: valor e categoria.',
     xp: 40,
     current: activity ? 1 : 0,
     target: 1,
