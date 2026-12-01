@@ -1,8 +1,8 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { addMonths, categoryById, formatDateBR, monthLabel, monthOf, spendByCategory, type FinanceState } from '@/core';
+import { addMonths, categoryById, formatDateBR, monthLabel, monthOf, RECENT_DAYS, statementEntries, type FinanceState, type StatementEntry } from '@/core';
 import { useToday } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
 import { Card, Chips, Empty, ListRow, Money, Pill, Row, Screen, Spread, T, type IconName } from '@/ui/components';
@@ -12,26 +12,39 @@ export default function Extrato() {
   const s = useFinance();
   const todayISO = useToday();
   const current = monthOf(todayISO);
-  const [month, setMonth] = useState(current);
+  // Abre em "Recentes" (últimos 30 dias): o gasto de ontem aparece mesmo quando ontem foi no mês passado.
+  const params = useLocalSearchParams<{ mes?: string }>();
+  const [period, setPeriod] = useState<string>(params.mes && /^\d{4}-\d{2}$/.test(params.mes) ? params.mes : 'recentes');
   const [cat, setCat] = useState<string>('todas');
   const months = Array.from({ length: 6 }, (_, i) => addMonths(current, -i));
 
-  const list = useMemo(
-    () => s.transactions.filter((t) => monthOf(t.date) === month && (cat === 'todas' || t.categoryId === cat)),
-    [s.transactions, month, cat],
+  const all = useMemo(
+    () => statementEntries(s as FinanceState, period === 'recentes' ? { recent: todayISO } : { month: period }),
+    [s, period, todayISO],
   );
-  const cats = spendByCategory(s as FinanceState, month);
-  const income = list.filter((t) => t.amount > 0 && categoryById(s.categories, t.categoryId).group !== 'movimentacao').reduce((a, t) => a + t.amount, 0);
-  const out = list.filter((t) => t.amount < 0 && categoryById(s.categories, t.categoryId).group !== 'movimentacao').reduce((a, t) => a + t.amount, 0);
+  const list = all.filter((e) => cat === 'todas' || e.categoryId === cat);
+  const counts = (e: StatementEntry) => categoryById(s.categories, e.categoryId).group !== 'movimentacao';
+  const income = list.filter((e) => e.amount > 0 && counts(e)).reduce((a, e) => a + e.amount, 0);
+  const out = list.filter((e) => e.amount < 0 && counts(e)).reduce((a, e) => a + e.amount, 0);
+  const catIds = [...new Set(all.filter((e) => e.amount < 0 && counts(e)).map((e) => e.categoryId))];
+  const cats = catIds.map((id) => categoryById(s.categories, id));
 
-  const groups = new Map<string, typeof list>();
-  for (const t of list) groups.set(t.date, [...(groups.get(t.date) ?? []), t]);
+  const groups = new Map<string, StatementEntry[]>();
+  for (const e of list) groups.set(e.date, [...(groups.get(e.date) ?? []), e]);
 
   return (
     <Screen title="Extrato" back>
-      <Chips options={months.map((m) => ({ value: m, label: `${monthLabel(m)}/${m.slice(2, 4)}` }))} value={month} onChange={setMonth} wrap={false} />
       <Chips
-        options={[{ value: 'todas', label: 'Todas' }, ...cats.map((c) => ({ value: c.category.id, label: c.category.name, icon: c.category.icon as IconName, color: c.category.color }))]}
+        options={[{ value: 'recentes', label: 'Recentes', icon: 'time-outline' as IconName }, ...months.map((m) => ({ value: m, label: `${monthLabel(m)}/${m.slice(2, 4)}` }))]}
+        value={period}
+        onChange={(v) => {
+          setPeriod(v);
+          setCat('todas');
+        }}
+        wrap={false}
+      />
+      <Chips
+        options={[{ value: 'todas', label: 'Todas' }, ...cats.map((c) => ({ value: c.id, label: c.name, icon: c.icon as IconName, color: c.color }))]}
         value={cat}
         onChange={setCat}
         wrap={false}
@@ -46,17 +59,42 @@ export default function Extrato() {
           <Money value={out} />
         </Card>
       </Row>
-      <T variant="small">Parcelas de cartão aparecem na linha do tempo e no total por categoria. Pagamentos de fatura e aplicações não contam como gasto.</T>
+      <T variant="small">
+        {period === 'recentes' ? `Últimos ${RECENT_DAYS} dias, de todos os meses. ` : ''}Compras parceladas aparecem no dia da compra com o valor total; cada parcela entra na fatura do seu mês. Pagamentos de fatura e aplicações não contam como gasto.
+      </T>
 
       {list.length === 0 ? (
-        <Empty icon="receipt" title="Nada por aqui" body="Nenhuma transação neste mês. Lance um gasto pelo botão do meio." action="Lançar" onAction={() => router.push('/lancar')} />
+        <Empty icon="receipt" title="Nada por aqui" body={period === 'recentes' ? `Nenhum lançamento nos últimos ${RECENT_DAYS} dias. Lance um gasto pelo botão do meio.` : 'Nenhum lançamento neste mês. Lance um gasto pelo botão do meio.'} action="Lançar" onAction={() => router.push('/lancar')} />
       ) : (
         [...groups.entries()].map(([date, items]) => (
           <View key={date} style={{ gap: 6 }}>
             <T variant="label">{formatDateBR(date)}</T>
             <Card style={{ paddingVertical: 4 }}>
-              {items.map((t, i) => {
-                const c = categoryById(s.categories, t.categoryId);
+              {items.map((e, i) => {
+                const c = categoryById(s.categories, e.categoryId);
+                if (e.kind === 'plan') {
+                  const p = e.plan;
+                  const cardName = s.cards.find((x) => x.id === p.cardId)?.name ?? 'cartão';
+                  return (
+                    <ListRow
+                      key={e.id}
+                      last={i === items.length - 1}
+                      icon={c.icon as IconName}
+                      iconColor={c.color}
+                      title={p.description}
+                      subtitle={
+                        <Row>
+                          <T variant="small">{c.name}</T>
+                          <Pill tone="blue">{`${p.total}x`}</Pill>
+                          <Pill tone="blue">{cardName}</Pill>
+                        </Row>
+                      }
+                      right={<Money value={e.amount} sign color={C.text} />}
+                      onPress={() => router.push('/cartoes')}
+                    />
+                  );
+                }
+                const t = e.tx;
                 const tags = [
                   t.installment ? `${t.installment.number}/${t.installment.total}` : '',
                   t.recurrenceId ? 'fixa' : '',
@@ -76,6 +114,7 @@ export default function Extrato() {
                           <Pill key={x} tone="blue">{x}</Pill>
                         ))}
                         {t.needsReview ? <Pill tone="amber">revisar</Pill> : null}
+                        {t.inOpeningBalance ? <Pill tone="blue">já no saldo</Pill> : null}
                       </Row>
                     }
                     right={<Money value={t.amount} sign color={t.amount > 0 ? C.mint : c.group === 'movimentacao' ? C.muted : C.text} />}
@@ -88,7 +127,7 @@ export default function Extrato() {
         ))
       )}
       <Spread>
-        <T variant="small">{list.length} transações</T>
+        <T variant="small">{list.length === 1 ? '1 lançamento' : `${list.length} lançamentos`}</T>
       </Spread>
     </Screen>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { generateInsights } from '../advisor';
-import { accountBalance } from '../budget';
+import { accountBalance, balanceSince, isBeforeBalance } from '../budget';
 import { bankById, guessBank, initialBalanceFor, moneyOverview } from '../banks';
 import { matchRecurrence, recurrenceFromEntry } from '../recurrence';
 import { emptyState } from '../state';
@@ -110,5 +110,39 @@ describe('salário cadastrado à mão + extrato importado', () => {
   it('não confunde uma renda extra de valor bem diferente com o salário', () => {
     const salary = { ...recurrenceFromEntry({ description: 'Salário', amount: 450000, date: '2026-11-05', categoryId: 'salario' }), id: 'sal', paidMonths: [] };
     expect(matchRecurrence({ description: 'PIX FREELA', amount: 80000, categoryId: 'salario' }, [salary])).toBeUndefined();
+  });
+});
+
+describe('lançamento de antes do saldo informado', () => {
+  const base = (): FinanceState => ({
+    ...emptyState(TODAY),
+    accounts: [{ id: 'a', name: 'Itaú', kind: 'corrente', initialBalance: 185000, since: TODAY }],
+  });
+
+  it('gasto que já estava no saldo informado aparece, mas não desconta de novo', () => {
+    const s = base();
+    s.transactions = [{ ...tx('old', 'a', -2500), date: '2026-11-26', inOpeningBalance: true }];
+    expect(accountBalance(s, 'a')).toBe(185000);
+    expect(initialBalanceFor(s, 'a', 185000)).toBe(185000);
+  });
+
+  it('gasto marcado para descontar mexe no saldo normalmente', () => {
+    const s = base();
+    s.transactions = [{ ...tx('old', 'a', -2500), date: '2026-11-26' }];
+    expect(accountBalance(s, 'a')).toBe(182500);
+  });
+
+  it('sabe quando a data é anterior ao saldo informado', () => {
+    const s = base();
+    expect(isBeforeBalance(s, 'a', '2026-11-26')).toBe(true);
+    expect(isBeforeBalance(s, 'a', TODAY)).toBe(false);
+    expect(isBeforeBalance(s, undefined, '2026-11-26')).toBe(false);
+  });
+
+  it('conta antiga sem data usa o dia do cadastro', () => {
+    const s = { ...base(), accounts: [{ id: 'a', name: 'Itaú', kind: 'corrente' as const, initialBalance: 0 }] };
+    s.profile = { ...s.profile, createdAt: '2026-11-20' };
+    expect(balanceSince(s, 'a')).toBe('2026-11-20');
+    expect(isBeforeBalance(s, 'a', '2026-11-19')).toBe(true);
   });
 });

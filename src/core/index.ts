@@ -21,3 +21,4 @@ export * from './import/parsers';
 export * from './import/dedup';
 export * from './import/pipeline';
 export * from './import/pdfText';
+export * from './statement';

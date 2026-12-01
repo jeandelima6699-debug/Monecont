@@ -50,6 +50,8 @@ export interface NewTransaction {
   installments?: number;
   /** "Repete todo mês": vira despesa/receita fixa (ex.: salário, aluguel). */
   repeatMonthly?: boolean;
+  /** Data anterior ao saldo informado e o dinheiro já estava nesse saldo: não mexe no saldo de novo. */
+  inOpeningBalance?: boolean;
 }
 
 export interface Celebration {
@@ -193,6 +195,7 @@ export const useFinance = create<FinanceStore>()(
             cardId: t.cardId,
             source: 'manual',
             fingerprint: fingerprintManual(owner, id),
+            ...(t.inOpeningBalance && !t.cardId ? { inOpeningBalance: true } : {}),
           };
           // A fixa já paga no mês (pelo extrato ou pelo "Paguei") não recebe um segundo pagamento por semelhança.
           const taken = new Set(s.transactions.filter((x) => x.recurrenceId).map((x) => `${x.recurrenceId}|${x.date.slice(0, 7)}`));
@@ -245,7 +248,12 @@ export const useFinance = create<FinanceStore>()(
 
       upsertAccount: (a) =>
         set((s) => ({
-          accounts: a.id ? s.accounts.map((x) => (x.id === a.id ? { ...x, ...a, id: x.id } : x)) : [...s.accounts, { ...a, id: newId() }],
+          // `since`: o dia em que o saldo foi informado. Muda no cadastro e quando o saldo é corrigido.
+          accounts: a.id
+            ? s.accounts.map((x) =>
+                x.id === a.id ? { ...x, ...a, id: x.id, since: a.initialBalance !== x.initialBalance ? today() : (x.since ?? s.profile.createdAt) } : x,
+              )
+            : [...s.accounts, { ...a, id: newId(), since: today() }],
         })),
       deleteAccount: (id) => set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) })),
 

@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { formatBRL, formatDateBR, monthLabel, transactionLinks } from '@/core';
+import { balanceSince, formatBRL, formatDateBR, isBeforeBalance, monthLabel, transactionLinks } from '@/core';
 import { useFinance } from '@/store/useFinance';
 import { Button, Card, Chips, Empty, Field, Money, Screen, Spread, T, type IconName } from '@/ui/components';
 import { C } from '@/ui/theme';
@@ -42,6 +42,21 @@ export default function EditTransaction() {
       <T variant="label">Categoria</T>
       <Chips options={cats.map((c) => ({ value: c.id, label: c.name, icon: c.icon as IconName, color: c.color }))} value={categoryId} onChange={setCategoryId} />
       {categoryId !== t.categoryId && <T variant="small">O app vai lembrar dessa categoria para este estabelecimento.</T>}
+      {t.accountId && isBeforeBalance(s, t.accountId, t.date) ? (
+        <Card variant="inner">
+          <T variant="small" color={C.text}>
+            {`Este lançamento é de antes de ${formatDateBR(balanceSince(s, t.accountId) ?? t.date).slice(0, 5)}, dia em que você informou o saldo do ${owner ?? 'conta'}.`}
+          </T>
+          <Chips
+            options={[
+              { value: 'sim', label: 'Já estava no saldo' },
+              { value: 'nao', label: t.amount < 0 ? 'Descontar do saldo' : 'Somar ao saldo' },
+            ]}
+            value={t.inOpeningBalance ? 'sim' : 'nao'}
+            onChange={(v) => s.updateTransaction(t.id, { inOpeningBalance: v === 'sim' ? true : undefined })}
+          />
+        </Card>
+      ) : null}
       <Button
         label="Salvar"
         onPress={() => {
@@ -55,7 +70,9 @@ export default function EditTransaction() {
           <T variant="small" color={C.text}>
             {t.cardId
               ? `${formatBRL(Math.abs(t.amount))} sai da fatura${owner ? ` do ${owner}` : ''}.`
-              : `${formatBRL(Math.abs(t.amount))} ${t.amount < 0 ? 'volta para' : 'sai de'} ${owner ? `${owner}` : 'sua conta'}.`}
+              : t.inOpeningBalance
+                ? `O saldo do ${owner ?? 'conta'} não muda: este lançamento já estava no saldo informado.`
+                : `${formatBRL(Math.abs(t.amount))} ${t.amount < 0 ? 'volta para' : 'sai de'} ${owner ? `${owner}` : 'sua conta'}.`}
           </T>
           {links.recurrence ? (
             links.recurrence.onlyThis ? (

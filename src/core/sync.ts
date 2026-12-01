@@ -45,8 +45,10 @@ export function decideSync(args: {
   localHasData: boolean;
   meta: SyncMeta | null;
   remote: RemoteInfo | null;
+  /** Este aparelho tem mudanças que ainda não subiram (ex.: lançamento feito agora, envio que falhou). */
+  localDirty?: boolean;
 }): SyncDecision {
-  const { userId, localHasData, meta, remote } = args;
+  const { userId, localHasData, meta, remote, localDirty } = args;
   const sameOwner = meta?.userId === userId;
   const otherOwner = !!meta && !sameOwner;
 
@@ -58,6 +60,7 @@ export function decideSync(args: {
   if (!sameOwner) return 'ask'; // primeira vez com conta neste aparelho e os dois lados com dados
   if (meta.remoteUpdatedAt === remote.updatedAt) return 'push';
   // A nuvem mudou desde a última vez: outro aparelho salvou depois.
-  if (!meta.remoteUpdatedAt || remote.updatedAt > meta.remoteUpdatedAt) return 'pull';
+  // Se este aparelho também tem mudança que não subiu, baixar apagaria o que a pessoa acabou de lançar: pergunta.
+  if (!meta.remoteUpdatedAt || remote.updatedAt > meta.remoteUpdatedAt) return localDirty ? 'ask' : 'pull';
   return 'push';
 }

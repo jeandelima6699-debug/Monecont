@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
 
-import { addDays, categorize, dayOf, formatBRL, invoiceDueMonth, matchRecurrence, monthYearLabel, splitInstallments, type ID } from '@/core';
+import { addDays, balanceSince, categorize, dayOf, formatBRL, formatDateBR, invoiceDueMonth, isBeforeBalance, matchRecurrence, monthYearLabel, splitInstallments, type ID } from '@/core';
 import { useToday } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
 import { Button, Card, Chips, Field, MoneyField, Row, Screen, T, tap, type IconName } from '@/ui/components';
@@ -28,12 +28,14 @@ export default function Lancar() {
   const [formKey, setFormKey] = useState(0);
   const [more, setMore] = useState(false);
   const [allCats, setAllCats] = useState(false);
+  const [alreadyInBalance, setAlreadyInBalance] = useState(true);
 
-  const usage = useMemo(() => {
+  // Ordem calculada ao abrir a tela: a grade não pula de lugar logo depois de salvar.
+  const [usage] = useState(() => {
     const m = new Map<ID, number>();
     for (const t of s.transactions) m.set(t.categoryId, (m.get(t.categoryId) ?? 0) + 1);
     return m;
-  }, [s.transactions]);
+  });
   // As mais usadas primeiro: quem lança todo dia acha a categoria sem procurar.
   const cats = s.categories
     .filter((c) => (kind === 'receita' ? c.group === 'renda' : c.group === 'essencial' || c.group === 'estilo'))
@@ -58,6 +60,11 @@ export default function Lancar() {
   const openInvoice = card ? invoiceDueMonth(card, todayISO) : undefined;
   const closedInvoice = !!(card && date && kind === 'despesa' && openInvoice && invoiceDueMonth(card, date) < openInvoice);
   const signed = kind === 'despesa' ? -amount : amount;
+  // Data antes do dia em que o saldo da conta foi informado: o dinheiro pode já estar nesse saldo.
+  const accountId = isCard ? undefined : source.slice(4);
+  const beforeBalance = !!date && isBeforeBalance(s, accountId, date);
+  const accountName = s.accounts.find((a) => a.id === accountId)?.name ?? 'conta';
+  const sinceLabel = accountId ? formatDateBR(balanceSince(s, accountId) ?? todayISO).slice(0, 5) : '';
   const existingFixed = description.trim().length > 2 ? matchRecurrence({ description, amount: signed || (kind === 'despesa' ? -1 : 1) }, s.recurrences) : undefined;
 
   const save = () => {
@@ -72,14 +79,16 @@ export default function Lancar() {
       accountId: isCard ? undefined : source.slice(4),
       cardId: isCard ? source.slice(5) : undefined,
       installments: isCard && kind === 'despesa' ? installments : 1,
+      inOpeningBalance: beforeBalance && alreadyInBalance,
     });
     tap('success');
+    const whenLabel = date === todayISO ? 'hoje' : `em ${formatDateBR(date).slice(0, 5)}`;
     setSavedMsg(
       installments > 1 && isCard
         ? `Parcelado em ${installments}x de ${formatBRL(splitInstallments(amount, installments)[1])}. Já está na sua linha do tempo.`
         : repeating && !existingFixed
           ? `${kind === 'despesa' ? 'Despesa fixa' : 'Receita fixa'} de ${formatBRL(amount)} criada: entra todo dia ${dayOf(date)} na sua linha do tempo.`
-          : `${kind === 'despesa' ? 'Despesa' : 'Receita'} de ${formatBRL(amount)} lançada.`,
+          : `${kind === 'despesa' ? 'Despesa' : 'Receita'} de ${formatBRL(amount)} lançada ${whenLabel}.${beforeBalance && alreadyInBalance ? ` O saldo do ${accountName} não mudou: ela já estava no saldo informado.` : ''}`,
     );
     setAmount(0);
     setDescription('');
@@ -88,6 +97,7 @@ export default function Lancar() {
     setInstallments(1);
     setRepeat(false);
     setMore(false);
+    setAlreadyInBalance(true);
     setFormKey((k) => k + 1);
   };
 
@@ -98,9 +108,12 @@ export default function Lancar() {
       {savedMsg ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: S.sm, padding: S.md, borderRadius: 16, backgroundColor: tint.mint, borderWidth: 1, borderColor: C.mint + '55' }}>
           <Ionicons name="checkmark-circle" size={20} color={C.mint} />
-          <T color={C.text} style={{ flex: 1 }}>
-            {savedMsg}
-          </T>
+          <View style={{ flex: 1, gap: 4 }}>
+            <T color={C.text}>{savedMsg}</T>
+            <T variant="small" color={C.mint} onPress={() => router.push('/extrato')}>
+              Ver no extrato →
+            </T>
+          </View>
         </View>
       ) : null}
       <Card key={formKey}>
@@ -173,13 +186,16 @@ export default function Lancar() {
         <Chips
           options={[
             { value: 'hoje', label: 'Hoje' },
-            { value: 'ontem', label: 'Ontem' },
+            { value: 'ontem', label: `Ontem · ${formatDateBR(addDays(todayISO, -1)).slice(0, 5)}` },
             { value: 'outro', label: 'Outra data', icon: 'calendar' },
           ]}
           value={when}
           onChange={setWhen}
         />
         {when === 'outro' && <Field label="Data (dd/mm/aaaa)" value={otherDate} onChangeText={setOtherDate} keyboardType="numbers-and-punctuation" />}
+        {date && date > todayISO ? (
+          <T variant="small" color={C.amber}>{`Data no futuro (${formatDateBR(date)}). Se ainda não aconteceu, prefira cadastrar em Contas a pagar.`}</T>
+        ) : null}
 
         {sources.length > 1 && (
           <>
@@ -200,6 +216,25 @@ export default function Lancar() {
             )}
           </>
         )}
+
+        {beforeBalance ? (
+          <View style={{ gap: S.sm, padding: S.md, borderRadius: 14, backgroundColor: tint.amber }}>
+            <Row style={{ alignItems: 'flex-start' }}>
+              <Ionicons name="alert-circle" size={18} color={C.amber} />
+              <T variant="small" color={C.text} style={{ flex: 1 }}>
+                {`Esta data é antes de ${sinceLabel}, dia em que você informou o saldo do ${accountName}. Se esse dinheiro já tinha ${kind === 'despesa' ? 'saído' : 'entrado'} da conta, o saldo informado já conta com ele.`}
+              </T>
+            </Row>
+            <Chips
+              options={[
+                { value: 'sim', label: 'Já estava no saldo' },
+                { value: 'nao', label: kind === 'despesa' ? 'Descontar do saldo' : 'Somar ao saldo' },
+              ]}
+              value={alreadyInBalance ? 'sim' : 'nao'}
+              onChange={(v) => setAlreadyInBalance(v === 'sim')}
+            />
+          </View>
+        ) : null}
 
         {closedInvoice && card ? (
           <View style={{ flexDirection: 'row', gap: S.sm, padding: S.md, borderRadius: 14, backgroundColor: tint.amber }}>

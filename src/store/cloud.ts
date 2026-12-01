@@ -13,6 +13,8 @@ import { useFinance } from '@/store/useFinance';
  */
 
 const META_KEY = 'monecont-sync';
+/** Marca de "tem mudança deste aparelho que ainda não subiu" (sobrevive a fechar o app). */
+const DIRTY_KEY = 'monecont-dirty';
 const TABLE = 'monecont_data';
 const PUSH_DELAY = 1500;
 
@@ -49,6 +51,24 @@ export const useCloud = create<CloudState>(() => ({
 let ready = false; // só envia depois da primeira sincronização (e sem conflito em aberto)
 let applying = false; // trocando os dados pelos da nuvem: não reenviar
 let timer: ReturnType<typeof setTimeout> | null = null;
+let changeSeq = 0; // conta as mudanças locais: diz se algo mudou enquanto falava com a nuvem
+
+async function setDirty(on: boolean) {
+  try {
+    if (on) await AsyncStorage.setItem(DIRTY_KEY, '1');
+    else await AsyncStorage.removeItem(DIRTY_KEY);
+  } catch {
+    // sem armazenamento: segue só com a memória
+  }
+}
+
+async function isDirty(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(DIRTY_KEY)) === '1';
+  } catch {
+    return false;
+  }
+}
 
 async function readMeta(): Promise<SyncMeta | null> {
   try {
@@ -75,6 +95,7 @@ async function fetchRemote(userId: string): Promise<{ state: FinanceState; summa
 
 async function pushNow(userId: string, force = false) {
   const s = useFinance.getState();
+  const seq = changeSeq;
   useCloud.setState({ sync: 'syncing' });
   try {
     if (!force) {
@@ -100,6 +121,7 @@ async function pushNow(userId: string, force = false) {
       .single();
     if (error) throw error;
     await writeMeta({ userId, remoteUpdatedAt: data.updated_at as string });
+    if (seq === changeSeq) await setDirty(false);
     useCloud.setState({ sync: 'saved', lastSavedAt: data.updated_at as string });
   } catch {
     useCloud.setState({ sync: 'error' });
@@ -138,15 +160,19 @@ function applyRemote(state: FinanceState) {
 
 async function syncOnce(userId: string, opts: { allowAsk: boolean }) {
   useCloud.setState({ sync: 'syncing' });
+  const seqAtStart = changeSeq;
   try {
-    const [meta, remote] = await Promise.all([readMeta(), fetchRemote(userId)]);
+    const [meta, remote, dirtyStored] = await Promise.all([readMeta(), fetchRemote(userId), isDirty()]);
+    // Lançou algo enquanto a nuvem respondia, ou tem envio pendente: não troca os dados por cima.
+    const localDirty = dirtyStored || changeSeq !== seqAtStart || !!timer;
     const decision = decideSync({
       userId,
       localHasData: hasLocalData(useFinance.getState()),
       meta,
       remote: remote ? { updatedAt: remote.updatedAt } : null,
+      localDirty,
     });
-    if (decision === 'ask' && opts.allowAsk && remote) {
+    if (decision === 'ask' && (opts.allowAsk || localDirty) && remote) {
       ready = false;
       useCloud.setState({ conflict: { remote: remote.state, remoteSummary: remote.summary, remoteUpdatedAt: remote.updatedAt }, sync: 'idle', firstSyncDone: true });
       return;
@@ -158,6 +184,7 @@ async function syncOnce(userId: string, opts: { allowAsk: boolean }) {
     } else if (decision === 'reset') {
       applyRemote({ ...useFinance.getState(), ...emptyData() });
       await writeMeta({ userId, remoteUpdatedAt: null });
+      await setDirty(false);
       useCloud.setState({ sync: 'idle' });
     } else if (decision === 'push') {
       await pushNow(userId);
@@ -187,6 +214,7 @@ export async function resolveConflict(keep: 'conta' | 'aparelho') {
   if (keep === 'conta') {
     applyRemote(conflict.remote);
     await writeMeta({ userId, remoteUpdatedAt: conflict.remoteUpdatedAt });
+    await setDirty(false);
     useCloud.setState({ conflict: null, sync: 'saved', lastSavedAt: conflict.remoteUpdatedAt });
   } else {
     useCloud.setState({ conflict: null });
@@ -219,7 +247,10 @@ export function startCloud() {
   });
 
   useFinance.subscribe((s, prev) => {
-    if (DATA_KEYS.some((k) => s[k] !== prev[k])) schedulePush();
+    if (applying || !DATA_KEYS.some((k) => s[k] !== prev[k])) return;
+    changeSeq++;
+    if (useCloud.getState().userId) void setDirty(true);
+    schedulePush();
   });
 
   const refresh = () => {
@@ -247,6 +278,7 @@ export async function signOut() {
   await supabase?.auth.signOut();
   applyRemote({ ...useFinance.getState(), ...emptyData() });
   await writeMeta(null);
+  await setDirty(false);
 }
 
 /** Apaga o login e os dados da conta. Os dados do aparelho também saem. */
@@ -260,4 +292,5 @@ export async function deleteAccount() {
   await supabase.auth.signOut({ scope: 'local' });
   applyRemote({ ...useFinance.getState(), ...emptyData() });
   await writeMeta(null);
+  await setDirty(false);
 }

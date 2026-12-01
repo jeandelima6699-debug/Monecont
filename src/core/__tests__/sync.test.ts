@@ -42,3 +42,20 @@ describe('sincronização da conta Monecont', () => {
     expect(hasLocalData({ ...empty, profile: { ...empty.profile, onboarded: true } })).toBe(true);
   });
 });
+
+describe('mudança local que ainda não subiu', () => {
+  const meta = { userId: 'u1', remoteUpdatedAt: '2026-12-01T10:00:00Z' };
+  const newer = { updatedAt: '2026-12-01T11:00:00Z' };
+
+  it('nuvem mais nova e nada pendente aqui: baixa', () => {
+    expect(decideSync({ userId: 'u1', localHasData: true, meta, remote: newer })).toBe('pull');
+  });
+
+  it('nuvem mais nova e lançamento pendente aqui: pergunta em vez de apagar o lançamento', () => {
+    expect(decideSync({ userId: 'u1', localHasData: true, meta, remote: newer, localDirty: true })).toBe('ask');
+  });
+
+  it('nuvem igual e lançamento pendente: sobe', () => {
+    expect(decideSync({ userId: 'u1', localHasData: true, meta, remote: { updatedAt: meta.remoteUpdatedAt }, localDirty: true })).toBe('push');
+  });
+});

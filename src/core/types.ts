@@ -30,6 +30,11 @@ export interface Account {
   name: string;
   kind: AccountKind;
   initialBalance: Cents;
+  /**
+   * Dia em que a pessoa informou o saldo (cadastro ou correção). Lançamentos de antes
+   * desse dia podem já estar dentro do saldo informado. Sem o campo, vale o dia do cadastro.
+   */
+  since?: ISODate;
   /** Banco ou carteira (id de `BANKS`). */
   bank?: string;
 }
@@ -89,6 +94,11 @@ export interface Transaction {
   invoice?: { cardId: ID; month: MonthKey };
   /** Parcela de um parcelamento. O dinheiro das parcelas é contado pelo plano, não pela transação. */
   installment?: { planId: ID; number: number; total: number };
+  /**
+   * Lançamento de antes do dia em que o saldo da conta foi informado, que já estava
+   * dentro desse saldo: aparece no extrato e nos gastos, mas não mexe no saldo de novo.
+   */
+  inOpeningBalance?: boolean;
   /** Categoria sugerida com baixa confiança: aparece na revisão. */
   needsReview?: boolean;
   importId?: ID;

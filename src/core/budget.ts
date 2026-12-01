@@ -2,7 +2,7 @@ import { createPlanForPurchase, planLastMonth, plansDueInMonth } from './cards';
 import { categoryById } from './categories';
 import { addMonths, dayOf, daysInMonth, monthOf } from './dates';
 import { sum } from './money';
-import type { Card, Category, Cents, FinanceState, ID, InstallmentPlan, MonthKey, Transaction } from './types';
+import type { Card, Category, Cents, FinanceState, ID, InstallmentPlan, ISODate, MonthKey, Transaction } from './types';
 
 /**
  * Regime de competência: cada gasto conta no mês em que aconteceu.
@@ -181,7 +181,23 @@ export function spendByCategory(state: FinanceState, month: MonthKey): CategoryS
 
 export function accountBalance(state: FinanceState, accountId: ID): Cents {
   const acc = state.accounts.find((a) => a.id === accountId);
-  return (acc?.initialBalance ?? 0) + sum(state.transactions.filter((t) => t.accountId === accountId).map((t) => t.amount));
+  return (acc?.initialBalance ?? 0) + sum(state.transactions.filter((t) => t.accountId === accountId && !t.inOpeningBalance).map((t) => t.amount));
+}
+
+/** Dia em que o saldo da conta foi informado (cadastro ou última correção). */
+export function balanceSince(state: Pick<FinanceState, 'accounts' | 'profile'>, accountId: ID): ISODate | undefined {
+  const acc = state.accounts.find((a) => a.id === accountId);
+  return acc?.since ?? state.profile.createdAt;
+}
+
+/**
+ * Lançamento numa conta com data anterior ao dia em que o saldo foi informado:
+ * o dinheiro pode já ter saído (ou entrado) antes de a pessoa digitar o saldo.
+ */
+export function isBeforeBalance(state: Pick<FinanceState, 'accounts' | 'profile'>, accountId: ID | undefined, date: ISODate): boolean {
+  if (!accountId) return false;
+  const since = balanceSince(state, accountId);
+  return !!since && date < since;
 }
 
 export function totalBalance(state: FinanceState): Cents {

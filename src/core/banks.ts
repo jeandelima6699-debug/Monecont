@@ -71,6 +71,6 @@ export function moneyOverview(state: FinanceState): MoneyOverview {
  * Usado quando a pessoa corrige o saldo de uma conta existente.
  */
 export function initialBalanceFor(state: FinanceState, accountId: ID, currentBalance: Cents): Cents {
-  const moved = state.transactions.filter((t) => t.accountId === accountId).reduce((acc, t) => acc + t.amount, 0);
+  const moved = state.transactions.filter((t) => t.accountId === accountId && !t.inOpeningBalance).reduce((acc, t) => acc + t.amount, 0);
   return currentBalance - moved;
 }
