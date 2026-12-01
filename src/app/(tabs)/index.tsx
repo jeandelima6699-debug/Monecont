@@ -93,8 +93,10 @@ export default function Home() {
           <View style={{ gap: 6, marginTop: S.xs }}>
             <Bar value={todayRatio} color={todayRatio > 1 ? C.coral : todayRatio > 0.8 ? C.amber : C.mint} height={10} />
             <Spread>
-              <T variant="small" color={C.text}>Hoje: {formatBRL(start.spentToday)} de {formatBRL(perDay)}</T>
-              <T variant="small">{todayRatio > 1 ? 'passou do dia, sem drama' : todayRatio > 0 ? 'no ritmo' : 'nada gasto ainda'}</T>
+              <T variant="small" color={C.text} numberOfLines={1} style={{ flexShrink: 1 }}>
+                Hoje: {formatBRL(start.spentToday)} de {formatBRL(perDay)}
+              </T>
+              <T variant="small" numberOfLines={1}>{todayRatio > 1 ? 'passou, sem drama' : todayRatio > 0 ? 'no ritmo' : 'nada gasto ainda'}</T>
             </Spread>
           </View>
         )}

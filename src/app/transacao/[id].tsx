@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { formatDateBR } from '@/core';
+import { formatBRL, formatDateBR, monthLabel, transactionLinks } from '@/core';
 import { useFinance } from '@/store/useFinance';
 import { Button, Card, Chips, Empty, Field, Money, Screen, Spread, T, type IconName } from '@/ui/components';
 import { C } from '@/ui/theme';
@@ -21,6 +21,12 @@ export default function EditTransaction() {
       </Screen>
     );
   }
+  const links = transactionLinks(s, t.id);
+  const owner = t.cardId ? s.cards.find((c) => c.id === t.cardId)?.name : s.accounts.find((a) => a.id === t.accountId)?.name;
+  const remove = (withRecurrence: boolean) => {
+    s.deleteTransaction(t.id, { withRecurrence });
+    router.back();
+  };
   const cats = s.categories.filter((c) => (t.amount > 0 ? c.group === 'renda' || c.group === 'movimentacao' : c.group !== 'renda'));
 
   return (
@@ -44,19 +50,39 @@ export default function EditTransaction() {
       />
       {confirmDelete ? (
         <Card variant="alert">
-          <T>Apagar esta transação? Não dá para desfazer.</T>
-          <Button
-            label="Sim, apagar"
-            variant="danger"
-            onPress={() => {
-              s.deleteTransaction(t.id);
-              router.back();
-            }}
-          />
+          <T variant="bodyStrong">Apagar este lançamento? Não dá para desfazer.</T>
+          <T variant="small" color={C.text}>
+            {t.cardId
+              ? `${formatBRL(Math.abs(t.amount))} sai da fatura${owner ? ` do ${owner}` : ''}.`
+              : `${formatBRL(Math.abs(t.amount))} ${t.amount < 0 ? 'volta para' : 'sai de'} ${owner ? `${owner}` : 'sua conta'}.`}
+          </T>
+          {links.recurrence ? (
+            links.recurrence.onlyThis ? (
+              <T variant="small" color={C.text}>
+                {`Ele está ligado à ${links.recurrence.recurrence.kind === 'receita' ? 'receita' : 'despesa'} fixa “${links.recurrence.recurrence.name}” (${formatBRL(Math.abs(links.recurrence.recurrence.amount))} todo dia ${links.recurrence.recurrence.dayOfMonth}), que não tem outro lançamento. Se foi engano, apague a fixa junto: senão ela continua entrando na conta do seu livre para gastar.`}
+              </T>
+            ) : (
+              <T variant="small" color={C.text}>
+                {`É o pagamento de ${monthLabel(links.recurrence.month, true)} da fixa “${links.recurrence.recurrence.name}”. A fixa continua e volta para “a pagar” neste mês.`}
+              </T>
+            )
+          ) : null}
+          {links.bill ? <T variant="small" color={C.text}>{`A conta “${links.bill.name}” volta para “a pagar”.`}</T> : null}
+          {links.invoice ? (
+            <T variant="small" color={C.text}>{`A fatura de ${monthLabel(links.invoice.month, true)} do ${links.invoice.card.name} volta para “a pagar”.`}</T>
+          ) : null}
+          {links.recurrence?.onlyThis ? (
+            <>
+              <Button label="Apagar o lançamento e a fixa" variant="danger" onPress={() => remove(true)} />
+              <Button label="Apagar só o lançamento" variant="ghost" onPress={() => remove(false)} />
+            </>
+          ) : (
+            <Button label="Sim, apagar" variant="danger" onPress={() => remove(false)} />
+          )}
           <Button label="Cancelar" variant="ghost" onPress={() => setConfirmDelete(false)} />
         </Card>
       ) : (
-        <Button label="Apagar transação" variant="danger" onPress={() => setConfirmDelete(true)} />
+        <Button label="Apagar lançamento" variant="danger" onPress={() => setConfirmDelete(true)} />
       )}
     </Screen>
   );

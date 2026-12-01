@@ -16,6 +16,7 @@ import {
   newAchievements,
   reconcileRecurrences,
   refreshCategoryColors,
+  removeTransaction,
   recurrenceFromEntry,
   today,
   weekKey,
@@ -78,7 +79,8 @@ interface Actions {
 
   addTransaction: (t: NewTransaction) => void;
   updateTransaction: (id: ID, patch: Partial<Omit<Transaction, 'id'>>) => void;
-  deleteTransaction: (id: ID) => void;
+  /** Apaga o lançamento e desfaz o que ele marcou como pago; `withRecurrence` apaga também a fixa ligada. */
+  deleteTransaction: (id: ID, opts?: { withRecurrence?: boolean }) => void;
   confirmReview: (id: ID, categoryId?: ID) => void;
 
   upsertAccount: (a: Omit<Account, 'id'> & { id?: ID }) => void;
@@ -219,7 +221,11 @@ export const useFinance = create<FinanceStore>()(
           };
         }),
 
-      deleteTransaction: (id) => set((s) => ({ transactions: s.transactions.filter((t) => t.id !== id) })),
+      deleteTransaction: (id, opts) =>
+        set((s) => {
+          const next = removeTransaction(s, id, opts);
+          return { transactions: next.transactions, recurrences: next.recurrences, bills: next.bills, cards: next.cards };
+        }),
 
       confirmReview: (id, categoryId) =>
         set((s) => {
@@ -268,6 +274,7 @@ export const useFinance = create<FinanceStore>()(
                 accountId: acc,
                 source: 'manual',
                 fingerprint: fingerprintManual(`acc:${acc}`, id),
+                invoice: { cardId, month },
               }
             : null;
           return {
@@ -345,6 +352,7 @@ export const useFinance = create<FinanceStore>()(
             accountId: acc,
             source: 'manual',
             fingerprint: fingerprintManual(`acc:${acc ?? ''}`, txId),
+            billId: b.id,
           };
           return {
             bills: s.bills.map((x) => (x.id === id ? { ...x, paid: true, paidAt: today() } : x)),

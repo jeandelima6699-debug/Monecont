@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
-    backgroundColor: alpha(C.bg, 0.95),
+    backgroundColor: C.bg,
     borderBottomWidth: 1,
     borderBottomColor: C.line,
   },

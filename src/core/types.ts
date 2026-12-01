@@ -83,6 +83,10 @@ export interface Transaction {
   fingerprint: string;
   /** Recorrência (despesa/receita fixa) a que esta transação pertence. */
   recurrenceId?: ID;
+  /** Conta avulsa paga por este lançamento ("Paguei" em Contas a pagar). */
+  billId?: ID;
+  /** Fatura de cartão paga por este lançamento. */
+  invoice?: { cardId: ID; month: MonthKey };
   /** Parcela de um parcelamento. O dinheiro das parcelas é contado pelo plano, não pela transação. */
   installment?: { planId: ID; number: number; total: number };
   /** Categoria sugerida com baixa confiança: aparece na revisão. */
