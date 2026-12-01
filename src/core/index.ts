@@ -30,3 +30,4 @@ export * from './cardCatalog';
 export * from './cardAdvisor';
 export * from './challenges';
 export * from './rewards';
+export * from './security';

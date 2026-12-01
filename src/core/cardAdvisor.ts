@@ -1,4 +1,4 @@
-import { PREMIUM_CARDS, type PremiumCard } from './cardCatalog';
+import { DEFAULT_REQUIREMENT, PREMIUM_CARDS, type CardRequirement, type PremiumCard } from './cardCatalog';
 import { addDays } from './dates';
 import { formatBRL } from './money';
 import type { Cents, FinanceState, ISODate } from './types';
@@ -21,6 +21,8 @@ export interface CardProfile {
   wantsLounge: boolean;
   /** Quanto tem investido (para isenções e cartões de relacionamento). */
   invested?: Cents;
+  /** Renda mensal. Sem ela, cartão que pede renda fica de fora (melhor não indicar do que indicar errado). */
+  income?: Cents;
 }
 
 export interface CardAssumptions {
@@ -67,8 +69,52 @@ function loungeVisitsFor(card: PremiumCard, p: CardProfile): number {
   return 0;
 }
 
+/** O que o banco pede para dar o cartão. Cartão de relacionamento sem requisito conhecido: null (fica de fora). */
+export function requirementOf(card: PremiumCard): CardRequirement | null {
+  if (card.requires) return card.requires;
+  return card.access === 'aberto' ? DEFAULT_REQUIREMENT : null;
+}
+
+/** A pessoa cumpre UMA das condições do banco (renda, investimento ou gasto)? */
+export function meetsRequirement(card: PremiumCard, p: CardProfile): boolean {
+  if (card.access === 'convite') return false;
+  const req = requirementOf(card);
+  if (!req) return false;
+  const conditions = [
+    req.income !== undefined && (p.income ?? 0) >= req.income,
+    req.invested !== undefined && (p.invested ?? 0) >= req.invested,
+    req.spend !== undefined && p.monthlySpend >= req.spend,
+  ];
+  const hasAny = req.income !== undefined || req.invested !== undefined || req.spend !== undefined;
+  return !hasAny || conditions.some(Boolean);
+}
+
+/** Valor redondo por extenso curto: R$ 15 mil, R$ 1 milhão, R$ 5 milhões. */
+export function shortBRL(v: Cents): string {
+  const reais = v / 100;
+  if (reais >= 1_000_000 && reais % 100_000 === 0) {
+    const m = reais / 1_000_000;
+    return `R$ ${m.toLocaleString('pt-BR')} ${m === 1 ? 'milhão' : 'milhões'}`;
+  }
+  if (reais >= 1000 && reais % 1000 === 0) return `R$ ${(reais / 1000).toLocaleString('pt-BR')} mil`;
+  return formatBRL(v);
+}
+
+/** "Pede renda a partir de R$ 15 mil/mês ou R$ 150 mil investidos no Itaú". */
+export function requirementText(card: PremiumCard): string {
+  const req = requirementOf(card);
+  if (!req) return 'Por convite do banco';
+  const parts: string[] = [];
+  if (req.income !== undefined) parts.push(`renda a partir de ${shortBRL(req.income)}/mês`);
+  if (req.invested !== undefined) parts.push(`${shortBRL(req.invested)} investidos no ${card.bank}`);
+  if (req.spend !== undefined) parts.push(`gasto de ${shortBRL(req.spend)}/mês no cartão`);
+  if (!parts.length) return 'Sem renda mínima';
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} ou ${parts[parts.length - 1]}` : parts[0];
+  return `Pede ${text}`;
+}
+
 export function eligibleCards(p: CardProfile, catalog: PremiumCard[] = PREMIUM_CARDS): PremiumCard[] {
-  return catalog.filter((c) => c.access !== 'convite' && (c.minInvested === undefined || (p.invested ?? 0) >= c.minInvested));
+  return catalog.filter((c) => meetsRequirement(c, p));
 }
 
 export function rankCards(p: CardProfile, a: CardAssumptions = DEFAULT_CARD_ASSUMPTIONS, catalog: PremiumCard[] = PREMIUM_CARDS): CardScore[] {
@@ -87,7 +133,7 @@ export function rankCards(p: CardProfile, a: CardAssumptions = DEFAULT_CARD_ASSU
         note,
       ];
       if (loungeVisits) reasons.push(`${loungeVisits} idas à sala VIP no ano (${card.loungeNote})`);
-      if (card.access === 'relacionamento') reasons.push('Exige relacionamento ou investimento no banco');
+      reasons.push(requirementText(card));
       return { card, pointsYear, pointsValue, feePaid: fee, feeNote: note, loungeVisits, loungeValue, net, reasons };
     })
     .sort((x, y) => y.net - x.net);

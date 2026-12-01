@@ -89,3 +89,30 @@ export async function verifySignature(secret: string, header: string | null, req
 
 /** Exposto só para o teste montar um aviso válido. */
 export const _hmacHex = hmacHex;
+
+// ---------------------------------------------------------------- Segurança
+
+/** Sites que podem chamar as funções pelo navegador. O app no celular não manda Origin. */
+export const ALLOWED_ORIGINS = ['https://monecont.vercel.app', 'http://localhost:8081', 'http://localhost:19006'];
+
+/** Devolve a origem para o cabeçalho CORS, ou null quando o site não é do Monecont. */
+export function allowedOrigin(origin: string | null, extra: string[] = []): string | null {
+  if (!origin) return null;
+  return [...ALLOWED_ORIGINS, ...extra].includes(origin) ? origin : null;
+}
+
+/** Ids do Mercado Pago: letras, números e hífen. Qualquer outra coisa é recusada antes de ir à API. */
+export function isSafeMpId(id: unknown): id is string {
+  return typeof id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(id);
+}
+
+/** Intervalo mínimo entre dois pedidos de assinatura da mesma pessoa. */
+export const CHECKOUT_COOLDOWN_MS = 60_000;
+
+/** true quando a pessoa pediu um link de pagamento há menos de 1 minuto (evita abuso da API). */
+export function tooSoon(lastStatus: string | null | undefined, lastUpdate: string | null | undefined, now: number): boolean {
+  if (lastStatus !== 'pending' || !lastUpdate) return false;
+  const t = Date.parse(lastUpdate);
+  return Number.isFinite(t) && now - t < CHECKOUT_COOLDOWN_MS;
+}
+

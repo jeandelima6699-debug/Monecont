@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import {
   _hmacHex,
+  allowedOrigin,
   chargeFor,
   FOUNDER_PRICE as SERVER_FOUNDER,
   FOUNDER_SPOTS as SERVER_SPOTS,
   isFounder,
+  isSafeMpId,
   parseSignature,
   preapprovalBody,
   PRICE as SERVER_PRICE,
   signatureManifest,
+  tooSoon,
   verifySignature,
 } from '../../../supabase/functions/_shared/billing';
 import { FOUNDER_PRICE, FOUNDER_SPOTS, PRO_PRICE } from '../plans';
@@ -73,5 +76,33 @@ describe('cobrança no servidor', () => {
     expect(await verifySignature(secret, `ts=1700,v1=${v1}`, 'req-1', '123')).toBe(true);
     expect(await verifySignature(secret, `ts=1700,v1=${v1}`, 'req-1', '124')).toBe(false);
     expect(await verifySignature(secret, null, 'req-1', '123')).toBe(false);
+  });
+});
+
+describe('segurança das funções do servidor', () => {
+  it('CORS só libera o site do Monecont', () => {
+    expect(allowedOrigin('https://monecont.vercel.app')).toBe('https://monecont.vercel.app');
+    expect(allowedOrigin('https://monecont.vercel.app.golpe.com')).toBeNull();
+    expect(allowedOrigin('https://golpe.com')).toBeNull();
+    expect(allowedOrigin(null)).toBeNull();
+    expect(allowedOrigin('https://preview.monecont.app', ['https://preview.monecont.app'])).toBe('https://preview.monecont.app');
+  });
+
+  it('id do Mercado Pago não deixa passar caminho nem consulta', () => {
+    expect(isSafeMpId('2c938084726fca480172750000000000')).toBe(true);
+    expect(isSafeMpId('123456789')).toBe(true);
+    expect(isSafeMpId('../users/me')).toBe(false);
+    expect(isSafeMpId('123?x=1')).toBe(false);
+    expect(isSafeMpId('')).toBe(false);
+    expect(isSafeMpId(42)).toBe(false);
+    expect(isSafeMpId('a'.repeat(65))).toBe(false);
+  });
+
+  it('um link de pagamento por minuto', () => {
+    const now = Date.parse('2026-12-01T12:00:00Z');
+    expect(tooSoon('pending', '2026-12-01T11:59:30Z', now)).toBe(true);
+    expect(tooSoon('pending', '2026-12-01T11:58:00Z', now)).toBe(false);
+    expect(tooSoon('cancelled', '2026-12-01T11:59:30Z', now)).toBe(false);
+    expect(tooSoon(undefined, undefined, now)).toBe(false);
   });
 });

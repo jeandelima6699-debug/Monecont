@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { passwordProblem } from '@/core';
 import { clearInvite, pendingInvite } from '@/lib/invite';
 import { authErrorMessage, siteUrl, supabase } from '@/lib/supabase';
 import { Button, Card, Chips, Field, IconBadge, Row, Screen, T } from '@/ui/components';
@@ -27,7 +28,9 @@ export default function Entrar() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
 
-  const passwordOk = password.length >= 8;
+  // Conta nova segue a regra forte; quem já tem conta entra com a senha que tem.
+  const passwordIssue = mode === 'criar' ? passwordProblem(password, email) : null;
+  const passwordOk = password.length >= (mode === 'criar' ? 8 : 6) && !passwordIssue;
   const fullNameOk = fullName.trim().split(/\s+/).length >= 2;
   // O apelido acompanha o primeiro nome até a pessoa mexer nele.
   const changeFullName = (v: string) => {
@@ -157,7 +160,7 @@ export default function Entrar() {
             autoCapitalize="none"
             autoComplete={mode === 'criar' ? 'new-password' : 'current-password'}
             textContentType={mode === 'criar' ? 'newPassword' : 'password'}
-            hint={mode === 'criar' ? 'Pelo menos 8 caracteres.' : undefined}
+            hint={mode === 'criar' ? (password && passwordIssue ? passwordIssue : 'Pelo menos 8 caracteres, com letras e números.') : undefined}
             onSubmitEditing={submit}
           />
         )}

@@ -99,3 +99,21 @@ as $$
 $$;
 revoke all on function public.founder_spots_taken() from public;
 grant execute on function public.founder_spots_taken() to anon, authenticated;
+
+-- ---------------------------------------------------------------- Endurecimento (01/12/2026)
+-- Defesa em camadas: além da RLS, quem não está logado (anon) não tem permissão nenhuma nas
+-- tabelas, e ninguém logado escreve em assinaturas (só as funções do servidor, com service_role).
+revoke all on table public.monecont_data from anon;
+revoke all on table public.subscriptions from anon;
+revoke insert, update, delete, truncate, references, trigger on table public.subscriptions from authenticated;
+
+-- Limite de tamanho: os dados de uma pessoa cabem com folga em 5 MB. Impede alguém de usar a
+-- própria linha para encher o banco (ataque de custo).
+alter table public.monecont_data drop constraint if exists monecont_data_tamanho;
+alter table public.monecont_data add constraint monecont_data_tamanho check (pg_column_size(data) <= 5242880);
+alter table public.monecont_data drop constraint if exists monecont_data_versao;
+alter table public.monecont_data add constraint monecont_data_versao check (app_version is null or length(app_version) <= 20);
+
+-- Quem não está logado também não chama função nenhuma do app, exceto a contagem de vagas
+-- de fundador (só devolve um número). As demais já revogam acima; isto vale para as futuras.
+alter default privileges in schema public revoke execute on functions from public, anon;

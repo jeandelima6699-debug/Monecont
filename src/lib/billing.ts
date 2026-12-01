@@ -1,7 +1,7 @@
 import { Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 
-import type { Billing, Subscription, SubscriptionStatus } from '@/core';
+import { isTrustedCheckoutUrl, type Billing, type Subscription, type SubscriptionStatus } from '@/core';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -56,6 +56,8 @@ export async function startCheckout(billing: Billing): Promise<string | null> {
   if (r.error) return r.error;
   const url = r.data?.url;
   if (!url) return 'O Mercado Pago não devolveu o link de pagamento.';
+  // Nunca segue um link que não seja do Mercado Pago, mesmo vindo do nosso servidor.
+  if (!isTrustedCheckoutUrl(url)) return 'O link de pagamento parece estranho. Não abrimos por segurança.';
   if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.href = url;
   else await Linking.openURL(url);
   return null;

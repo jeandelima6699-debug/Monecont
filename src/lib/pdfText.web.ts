@@ -15,7 +15,7 @@ interface TextItem {
 }
 interface PdfJs {
   GlobalWorkerOptions: { workerSrc: string };
-  getDocument(src: { data: Uint8Array; password?: string }): {
+  getDocument(src: { data: Uint8Array; password?: string; isEvalSupported?: boolean }): {
     promise: Promise<{
       numPages: number;
       getPage(n: number): Promise<{ getTextContent(): Promise<{ items: (TextItem | { type: string })[] }> }>;
@@ -26,11 +26,23 @@ interface PdfJs {
 
 let loading: Promise<PdfJs> | null = null;
 
+/**
+ * Carrega o pdf.js por uma tag <script type="module"> (/pdfjs/loader.mjs, criado no postinstall).
+ * Sem eval nem new Function: funciona com a política de segurança do site (script-src 'self').
+ */
 function loadPdfJs(): Promise<PdfJs> {
   if (!loading) {
-    // import() direto do navegador: o empacotador não deve tentar embutir o pdf.js.
-    const nativeImport = new Function('u', 'return import(u)') as (u: string) => Promise<PdfJs>;
-    loading = nativeImport('/pdfjs/pdf.min.mjs').then((lib) => {
+    loading = new Promise<PdfJs>((resolve, reject) => {
+      const w = window as unknown as { __monecontPdfJs?: PdfJs };
+      if (w.__monecontPdfJs) return resolve(w.__monecontPdfJs);
+      const done = () => (w.__monecontPdfJs ? resolve(w.__monecontPdfJs) : reject(new Error('pdf.js não carregou')));
+      window.addEventListener('monecont-pdfjs', done, { once: true });
+      const tag = document.createElement('script');
+      tag.type = 'module';
+      tag.src = '/pdfjs/loader.mjs';
+      tag.onerror = () => reject(new Error('pdf.js não carregou'));
+      document.head.appendChild(tag);
+    }).then((lib) => {
       lib.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
       return lib;
     });
@@ -73,7 +85,7 @@ function toLines(items: TextItem[]): string[] {
 
 export async function extractPdfText(data: ArrayBuffer, password?: string): Promise<string> {
   const lib = await loadPdfJs();
-  const task = lib.getDocument({ data: new Uint8Array(data), password });
+  const task = lib.getDocument({ data: new Uint8Array(data), password, isEvalSupported: false });
   let doc;
   try {
     doc = await task.promise;

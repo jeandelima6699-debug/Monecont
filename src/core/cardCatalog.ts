@@ -19,10 +19,16 @@ export const CATALOG_CHECKED_AT = '2026-12-01';
 export type CardAccess =
   /** Qualquer pessoa com renda compatível pode pedir. */
   | 'aberto'
-  /** Exige investimento ou relacionamento no banco (ver `minInvested`). */
+  /** Exige investimento ou relacionamento no banco (ver `requires`). */
   | 'relacionamento'
   /** Só por convite (Private). Fica no catálogo, fora do ranking. */
   | 'convite';
+
+export interface CardRequirement {
+  income?: Cents;
+  invested?: Cents;
+  spend?: Cents;
+}
 
 export type LoungeAccess = 'ilimitado' | 'limitado' | 'proprio' | 'nenhum';
 
@@ -43,12 +49,19 @@ export interface PremiumCard {
   lounge: LoungeAccess;
   loungeNote: string;
   access: CardAccess;
-  /** Investimento no banco exigido para ter o cartão (quando há). */
-  minInvested?: Cents;
+  /**
+   * Para conseguir o cartão basta cumprir UMA destas condições (renda mensal, investimento no
+   * banco ou gasto mensal no cartão). Sem este campo, vale `DEFAULT_REQUIREMENT` para cartões
+   * abertos; cartão de relacionamento sem requisito conhecido fica fora do ranking.
+   */
+  requires?: CardRequirement;
   notes?: string;
 }
 
 const R = (reais: number): Cents => Math.round(reais * 100);
+
+/** O que os bancos costumam pedir para um Black/Infinite aberto: renda a partir de R$ 10 mil. */
+export const DEFAULT_REQUIREMENT: CardRequirement = { income: R(10000) };
 
 export const PREMIUM_CARDS: PremiumCard[] = [
   {
@@ -89,6 +102,7 @@ export const PREMIUM_CARDS: PremiumCard[] = [
     ptsBR: 3, ptsIntl: 3, program: 'Sicredi', annualFee: R(1500),
     waiver: { halfAtSpend: R(17000), fullAtSpend: R(25000) },
     lounge: 'ilimitado', loungeNote: 'Visa Airport Companion e LoungeKey; convidados ilimitados', access: 'relacionamento',
+    requires: { income: R(10000) }, // virar cooperado é aberto; o cartão pede renda alta
     notes: 'Anuidade varia por cooperativa; precisa ser associado.',
   },
   {
@@ -96,6 +110,7 @@ export const PREMIUM_CARDS: PremiumCard[] = [
     ptsBR: 3.5, ptsIntl: 4.5, program: 'Unico', annualFee: R(3000),
     waiver: { fullAtSpend: R(40000), fullAtInvested: R(3000000) },
     lounge: 'ilimitado', loungeNote: 'Visa Airport Companion e LoungeKey, ilimitado', access: 'relacionamento',
+    requires: { income: R(10000) }, // virar cooperado é aberto; o cartão pede renda alta
     notes: 'Cartão de metal; precisa ser cooperado.',
   },
   {
@@ -108,7 +123,7 @@ export const PREMIUM_CARDS: PremiumCard[] = [
   {
     id: 'bradesco-aeternum', name: 'Bradesco Aeternum', bank: 'Bradesco', network: 'Visa Infinite',
     ptsBR: 4, ptsIntl: 7, program: 'Livelo', annualFee: R(2112),
-    lounge: 'ilimitado', loungeNote: 'Visa Airport Companion e salas Bradesco', access: 'relacionamento', minInvested: R(5000000),
+    lounge: 'ilimitado', loungeNote: 'Visa Airport Companion e salas Bradesco', access: 'relacionamento', requires: { invested: R(5000000) },
     notes: 'Segmento Private: exige cerca de R$ 5 milhões investidos.',
   },
   {
@@ -116,39 +131,46 @@ export const PREMIUM_CARDS: PremiumCard[] = [
     ptsBR: 3, ptsIntl: 3.5, program: 'BTG', annualFee: R(4800),
     waiver: { fullAtInvested: R(400000) },
     lounge: 'ilimitado', loungeNote: 'DragonPass e LoungeKey, ilimitado', access: 'relacionamento',
+    requires: { invested: R(400000) },
+    notes: 'Para clientes de alta renda do BTG; consideramos R$ 400 mil investidos (o valor que isenta a anuidade).',
   },
   {
     id: 'revolut-ultra', name: 'Revolut Ultra', bank: 'Revolut', network: 'Outra',
     ptsBR: 3, ptsIntl: 3, program: 'Revolut', annualFee: R(3000),
     waiver: { fullAtSpend: R(30000) },
     lounge: 'ilimitado', loungeNote: 'LoungeKey, ilimitado (pelo app)', access: 'aberto',
+    requires: {},
+    notes: 'A anuidade é o plano Ultra do app; não pede renda mínima.',
   },
   {
     id: 'itau-the-one', name: 'Itaú The One Personnalité', bank: 'Itaú', network: 'Mastercard Black',
     ptsBR: 3, ptsIntl: 3.5, program: 'Itaú (pontos)', annualFee: R(4000),
     waiver: { halfAtSpend: R(30000), fullAtSpend: R(60000) },
     lounge: 'ilimitado', loungeNote: 'LoungeKey ilimitado e salas Mastercard Black; 12 convidados', access: 'relacionamento',
-    notes: 'Para clientes Personnalité.',
+    requires: { income: R(15000), invested: R(150000) },
+    notes: 'Para clientes Personnalité (renda a partir de R$ 15 mil ou R$ 150 mil investidos).',
   },
   {
     id: 'itau-legend', name: 'Itaú Mastercard World Legend', bank: 'Itaú', network: 'Mastercard World Legend',
     ptsBR: 4.5, ptsIntl: 5, program: 'Itaú (pontos)', annualFee: R(4000),
     waiver: { fullAtSpend: R(40000) },
     lounge: 'ilimitado', loungeNote: 'LoungeKey e Sala VIP Mastercard Black (GRU)', access: 'relacionamento',
+    requires: { income: R(15000), invested: R(150000) },
     notes: 'Personnalité; no Private pontua 5 (Brasil) e 7 (exterior), anuidade R$ 4.800.',
   },
   {
     id: 'sicoob-zenith', name: 'Sicoob Zenith', bank: 'Sicoob', network: 'Visa Infinite',
     ptsBR: 4, ptsIntl: 4, program: 'Sicoob', annualFee: R(1750),
     waiver: { halfAtSpend: R(18000), fullAtSpend: R(26000) },
-    lounge: 'ilimitado', loungeNote: 'LoungeKey, ilimitado', access: 'relacionamento', minInvested: R(500000),
+    lounge: 'ilimitado', loungeNote: 'LoungeKey, ilimitado', access: 'relacionamento', requires: { income: R(50000), invested: R(500000), spend: R(30000) },
     notes: 'Acesso com fatura de R$ 30 mil/mês, R$ 500 mil investidos ou renda de R$ 50 mil.',
   },
   {
     id: 'inter-win', name: 'Inter Win Mastercard Black', bank: 'Inter', network: 'Mastercard Black',
     ptsBR: 2.5, ptsIntl: 2.5, program: 'Inter Loop', annualFee: 0,
     lounge: 'ilimitado', loungeNote: 'Priority Pass ilimitado e salas Inter; adicionais com acesso próprio', access: 'relacionamento',
-    notes: 'Sem anuidade, para o segmento Inter Win (alto investimento no banco).',
+    requires: { invested: R(1000000) },
+    notes: 'Sem anuidade, só para o segmento Inter Win: exige R$ 1 milhão investido no Inter.',
   },
   {
     id: 'caixa-diners', name: 'Caixa Elo Diners', bank: 'Caixa', network: 'Elo Diners',
@@ -166,7 +188,9 @@ export const PREMIUM_CARDS: PremiumCard[] = [
     id: 'c6-graphene', name: 'C6 Graphene World Legend', bank: 'C6 Bank', network: 'Mastercard World Legend',
     ptsBR: 4.5, ptsIntl: 4.5, program: 'Átomos (transfere 1:1 para milhas)', annualFee: R(3960),
     waiver: { fullAtInvested: R(5000000) },
-    lounge: 'ilimitado', loungeNote: 'DragonPass, LoungeKey e salas Mastercard Black', access: 'aberto',
+    lounge: 'ilimitado', loungeNote: 'DragonPass, LoungeKey e salas Mastercard Black', access: 'relacionamento',
+    requires: { income: R(30000), invested: R(1000000) },
+    notes: 'Topo do C6: costuma sair para renda muito alta ou investimento alto no banco.',
   },
   {
     id: 'nubank-ultravioleta', name: 'Nubank Ultravioleta', bank: 'Nubank', network: 'Mastercard Black',
@@ -177,7 +201,7 @@ export const PREMIUM_CARDS: PremiumCard[] = [
   {
     id: 'xp-infinite', name: 'XP Visa Infinite Pontos', bank: 'XP', network: 'Visa Infinite',
     ptsBR: 2.2, ptsIntl: 3, program: 'XP (pontos não expiram)', annualFee: 0,
-    lounge: 'limitado', loungeNote: 'DragonPass', access: 'relacionamento', minInvested: R(30000),
+    lounge: 'limitado', loungeNote: 'DragonPass', access: 'relacionamento', requires: { invested: R(30000) },
     notes: 'Sem anuidade com R$ 30 mil investidos na XP; a pontuação sobe com condições.',
   },
   // Private: por convite. Ficam aqui para a IA conhecer, fora do ranking.

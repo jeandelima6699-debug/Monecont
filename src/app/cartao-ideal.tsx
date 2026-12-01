@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { averageCardSpend, CATALOG_CHECKED_AT, formatBRL, formatDateBR, rankCards, type CardScore } from '@/core';
+import { averageCardSpend, CATALOG_CHECKED_AT, expectedIncome, formatBRL, formatDateBR, rankCards, type CardScore, type FinanceState } from '@/core';
 import { useToday } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
 import { Card, Chips, IconBadge, MoneyField, Pill, Row, Screen, Spread, T } from '@/ui/components';
@@ -20,12 +20,25 @@ const TRAVELS = [
   { value: 4, label: '3–5' },
   { value: 8, label: '6 ou mais' },
 ];
+// Cada faixa vale pelo seu piso: na dúvida, o app não indica cartão que a pessoa não consegue.
+const INCOME = [
+  { value: 0, label: 'Até R$ 10 mil' },
+  { value: 1000000, label: 'R$ 10 a 15 mil' },
+  { value: 1500000, label: 'R$ 15 a 30 mil' },
+  { value: 3000000, label: 'R$ 30 a 50 mil' },
+  { value: 5000000, label: 'Mais de R$ 50 mil' },
+];
 const INVESTED = [
   { value: 0, label: 'Até R$ 30 mil' },
-  { value: 3000000, label: 'R$ 30 a 500 mil' },
-  { value: 50000000, label: 'R$ 500 mil a 5 mi' },
+  { value: 3000000, label: 'R$ 30 a 150 mil' },
+  { value: 15000000, label: 'R$ 150 a 500 mil' },
+  { value: 50000000, label: 'R$ 500 mil a 1 mi' },
+  { value: 100000000, label: 'R$ 1 a 5 mi' },
   { value: 500000000, label: 'Mais de R$ 5 mi' },
 ];
+
+/** Faixa de renda (piso) a partir da renda mensal cadastrada. */
+const incomeBand = (income: number) => INCOME.reduce((band, o) => (income >= o.value ? o.value : band), 0);
 
 const fmtInt = (n: number) => Math.round(n).toLocaleString('pt-BR');
 
@@ -38,17 +51,19 @@ export default function CartaoIdeal() {
   const [travels, setTravels] = useState(2);
   const [lounge, setLounge] = useState<'sim' | 'nao'>('sim');
   const [invested, setInvested] = useState(0);
+  const [income, setIncome] = useState(() => incomeBand(expectedIncome(s as FinanceState, todayISO.slice(0, 7))));
 
   const ranked = useMemo(
-    () => rankCards({ monthlySpend: spend, intlShare: intl, travelsPerYear: travels, wantsLounge: lounge === 'sim', invested }),
-    [spend, intl, travels, lounge, invested],
+    () => rankCards({ monthlySpend: spend, intlShare: intl, travelsPerYear: travels, wantsLounge: lounge === 'sim', invested, income }),
+    [spend, intl, travels, lounge, invested, income],
   );
   const top = ranked.slice(0, 3);
+  const worthIt = top.length > 0 && top[0].net >= 0;
 
   return (
     <Screen title="Cartão ideal" back right={<Pill tone="gold" icon="diamond">Pro</Pill>}>
       <T variant="muted">
-        Comparamos {ranked.length} cartões premium pelo que eles devolvem para o seu jeito de gastar: pontos, salas VIP e anuidade. As contas são fixas e conferíveis.
+        Comparamos os cartões premium que você consegue pedir hoje ({ranked.length}) pelo que eles devolvem para o seu jeito de gastar: pontos, salas VIP e anuidade. As contas são fixas e conferíveis.
       </T>
 
       <Card style={{ gap: S.md }}>
@@ -78,14 +93,31 @@ export default function CartaoIdeal() {
           />
         </View>
         <View style={{ gap: 6 }}>
+          <T variant="label">Sua renda por mês</T>
+          <Chips options={INCOME} value={income} onChange={setIncome} />
+        </View>
+        <View style={{ gap: 6 }}>
           <T variant="label">Quanto você tem investido?</T>
           <Chips options={INVESTED} value={invested} onChange={setInvested} />
-          <T variant="small">Alguns cartões só saem para quem tem investimento no banco.</T>
+          <T variant="small">Cada banco pede renda, investimento nele ou um gasto mínimo, e só mostramos os cartões que você consegue pedir. Quando o requisito é investimento, o dinheiro precisa estar naquele banco.</T>
         </View>
       </Card>
 
+      {!worthIt ? (
+        <Card style={{ gap: 6, borderWidth: 1, borderColor: alpha(C.blue, 0.5) }}>
+          <Row gap={6}>
+            <Ionicons name="bulb" size={18} color={C.blue} />
+            <T variant="bodyStrong" color={C.blue}>Hoje, cartão premium não se paga</T>
+          </Row>
+          <T variant="small">
+            Com a sua renda e o seu gasto atuais, a anuidade come o que os pontos devolvem. Um cartão sem anuidade com cashback ou pontos simples rende mais. Quando a renda ou o gasto subir, volte aqui.
+          </T>
+        </Card>
+      ) : null}
+
+      {!worthIt && top.length ? <T variant="label">Se mesmo assim quiser um premium</T> : null}
       {top.map((r, i) => (
-        <Result key={r.card.id} r={r} rank={i + 1} />
+        <Result key={r.card.id} r={r} rank={i + 1} best={worthIt && i === 0} />
       ))}
 
       <Card variant="inner" style={{ gap: 6 }}>
@@ -102,8 +134,7 @@ export default function CartaoIdeal() {
   );
 }
 
-function Result({ r, rank }: { r: CardScore; rank: number }) {
-  const best = rank === 1;
+function Result({ r, rank, best }: { r: CardScore; rank: number; best: boolean }) {
   const positive = r.net >= 0;
   return (
     <Card style={[{ gap: S.sm }, best && { borderWidth: 1, borderColor: C.gold }]}>

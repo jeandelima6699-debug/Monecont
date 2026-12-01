@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { passwordProblem } from '@/core';
 import { authErrorMessage, supabase } from '@/lib/supabase';
 import { useCloud } from '@/store/cloud';
 import { Button, Card, Field, Screen, T } from '@/ui/components';
@@ -9,12 +10,14 @@ import { C } from '@/ui/theme';
 /** Aberta pelo link de "esqueci a senha". */
 export default function NovaSenha() {
   const signedIn = useCloud((s) => s.status === 'signedIn');
+  const email = useCloud((s) => s.email ?? '');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
 
-  const ok = password.length >= 8 && password === confirm;
+  const issue = passwordProblem(password, email);
+  const ok = !issue && password === confirm;
 
   const save = async () => {
     if (!supabase || !ok) return;
@@ -41,7 +44,7 @@ export default function NovaSenha() {
   return (
     <Screen title="Nova senha">
       <Card>
-        <Field label="Senha nova" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="new-password" hint="Pelo menos 8 caracteres." />
+        <Field label="Senha nova" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="new-password" hint={password && issue ? issue : 'Pelo menos 8 caracteres, com letras e números.'} />
         <Field label="Repita a senha" value={confirm} onChangeText={setConfirm} secureTextEntry autoCapitalize="none" autoComplete="new-password" onSubmitEditing={save} />
         {confirm.length > 0 && password !== confirm && <T variant="small" color={C.coral}>As senhas não são iguais.</T>}
       </Card>

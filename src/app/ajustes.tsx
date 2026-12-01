@@ -139,8 +139,8 @@ export default function Ajustes() {
         <T variant="h3">Backup</T>
         <T variant="small">
           {inCloud
-            ? 'Seus dados já ficam salvos na sua conta. O backup é uma cópia extra num arquivo, que você guarda onde quiser.'
-            : `Tudo fica salvo só neste aparelho${Platform.OS === 'web' ? ' (neste navegador)' : ''}. Faça um backup de vez em quando e use-o para levar seus dados para outro aparelho.`}
+            ? 'Seus dados já ficam salvos na sua conta. O backup é uma cópia extra num arquivo, que você guarda onde quiser. O arquivo não tem senha: guarde num lugar seguro e não mande por mensagem.'
+            : `Tudo fica salvo só neste aparelho${Platform.OS === 'web' ? ' (neste navegador)' : ''}. Faça um backup de vez em quando e use-o para levar seus dados para outro aparelho. O arquivo não tem senha: guarde num lugar seguro.`}
         </T>
         {pendingRestore ? (
           <>
