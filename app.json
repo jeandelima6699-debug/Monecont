@@ -31,7 +31,7 @@
         {
           "backgroundColor": "#07161D",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 120
         }
       ],
       "expo-notifications",

@@ -77,4 +77,3 @@ Regra de ouro: **cálculo financeiro é código determinístico e testado**. Qua
 - **Chat com o consultor** usando a API do Claude
 - **Open Finance** via agregador (Pluggy/Belvo)
 - Finanças a dois, widget, lançamento por voz
-- Ícone e splash definitivos (os atuais são do modelo do Expo)

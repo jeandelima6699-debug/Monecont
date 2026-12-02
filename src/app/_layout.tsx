@@ -5,7 +5,7 @@ import { DarkTheme, router, Stack, ThemeProvider, useSegments } from 'expo-route
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 
 import { captureInviteFromUrl } from '@/lib/invite';
 import { startCloud, useCloud } from '@/store/cloud';
@@ -18,6 +18,21 @@ import { C, WIDE_BREAKPOINT } from '@/ui/theme';
 SplashScreen.preventAutoHideAsync();
 startCloud();
 void captureInviteFromUrl();
+addWebIcons();
+
+/** Site: ícone do Monecont ao "Adicionar à Tela de Início" (iPhone e Android) e cor da barra do navegador. */
+function addWebIcons() {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  const add = (tag: string, attrs: Record<string, string>) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    document.head.appendChild(el);
+  };
+  add('link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' });
+  add('link', { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192.png' });
+  add('meta', { name: 'apple-mobile-web-app-title', content: 'Monecont' });
+  add('meta', { name: 'theme-color', content: C.bg });
+}
 
 /** Telas que abrem sem login. */
 const PUBLIC = new Set(['onboarding', 'entrar', 'termos', 'privacidade', 'planos', 'nova-senha']);

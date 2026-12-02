@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useOverview } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
 
+import { Logo } from './brand';
 import { tap, T, type IconName } from './components';
 import { alpha, C, F, S } from './theme';
 
@@ -49,12 +50,7 @@ export function Sidebar() {
     <View style={{ width: SIDEBAR_WIDTH, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.line }}>
       <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, flexGrow: 1 }}>
         <Pressable accessibilityRole="link" accessibilityLabel="Início" onPress={() => goTab('/', pathname === '/')}>
-          <T variant="title" style={{ fontSize: 26, letterSpacing: -0.6 }}>
-            Mone
-            <T variant="title" color={C.gold} style={{ fontSize: 26 }}>
-              cont
-            </T>
-          </T>
+          <Logo size={25} />
         </Pressable>
 
         <Pressable

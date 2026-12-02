@@ -15,6 +15,7 @@ import { pickBackupText } from "@/lib/backupFile";
 import { useCloud } from "@/store/cloud";
 import { useFinance } from "@/store/useFinance";
 import { BankBadge, BankPicker } from "@/ui/bank";
+import { LogoMark } from "@/ui/brand";
 import {
   Button,
   Card,
@@ -221,6 +222,7 @@ export default function Onboarding() {
       <Screen>
         <View style={{ gap: S.xl, paddingTop: 32 }}>
           <View style={{ gap: S.md }}>
+            <LogoMark size={76} />
             <T variant="title" style={{ fontSize: 40, letterSpacing: -1 }}>
               Mone
               <T variant="title" color={C.gold} style={{ fontSize: 40 }}>

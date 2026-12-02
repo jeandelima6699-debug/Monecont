@@ -27,7 +27,7 @@ Princípios decididos:
 - Testado no navegador (fluxo completo). **Ainda não testado em celular real** (lembretes por notificação só funcionam no celular).
 - Backup: Ajustes → Exportar/Restaurar backup (`src/core/backup.ts` + `src/lib/backupFile.ts`). É o jeito de levar os dados entre aparelhos até existir a conta Monecont.
 - Versão web no ar em **https://monecont.vercel.app** (Vercel, time "Raízes", projeto `monecont`; `vercel.json`, build `npx expo export -p web` → `dist`). Cada push na branch principal publica sozinho. Jean começou a usar no computador em 27/11/2026.
-- Ícone e splash ainda são os padrões do Expo (placeholder).
+- Logo **Broche** desde 01/12/2026 (escolhida entre 3 conceitos em `prototipo/logo-conceitos.html`): o M dentro de um selo hexagonal esmeralda, mesmo formato dos broches de conquista. Fontes em `assets/brand/*.svg`; componente `LogoMark`/`Logo` em `src/ui/brand.tsx` (menu lateral e abertura); ícone, Android adaptativo, splash, favicon e `assets/expo.icon` (iOS) gerados a partir do SVG; no site, `public/apple-touch-icon.png` e `icon-192.png` entram por `addWebIcons()` em `src/app/_layout.tsx`. Expo Go no iPhone exige conta Apple paga (TestFlight) pelo guia do SDK 58; Jean deixou para depois.
 - Etapa 1 de melhorias (27/11/2026): sem dados de exemplo na interface, abertura explicativa, salário no cadastro, várias contas e cartões com banco (`src/core/banks.ts`, `src/ui/bank.tsx`), "Seu dinheiro" e "Cartões" no Início, "Repete todo mês" em Lançar, tela de Planos (Pro "em breve").
 - PDF (27/11/2026): importar aceita PDF no site. `src/core/import/pdfText.ts` lê o texto (fatura, extrato com data por linha, extrato agrupado por dia com entradas/saídas); `src/lib/pdfText.web.ts` extrai com pdf.js servido de `public/pdfjs` (copiado no postinstall por `scripts/copy-pdfjs.mjs`, fora do git). PDF com senha pede a senha. No celular ainda não (precisa de servidor ou build nativo). Calibrado com o extrato real do Itaú do Jean (140 lançamentos, saldos diários conferidos; o arquivo não vai para o repositório, que é público). Falta calibrar com fatura em PDF e outros bancos.
 - Etapas aprovadas como projeto (ainda não feitas): 2) Conta Monecont com Supabase (login e-mail/senha + Google, sincronização, Termos e Privacidade); 3) agentes Pro: rendimento da reserva vs. CDI (API do Banco Central; lista de produtos com nome só após validação jurídica) e cartão ideal para milhas pelo custo de vida (cálculo determinístico, IA só explica); 4) cobrança do Pro. Decidido em 28/11/2026: conta **obrigatória**, login por **e-mail e senha agora, Google depois**. Pendente: o que fica grátis nos agentes.
@@ -61,7 +61,7 @@ Princípios decididos:
 4. Conta Monecont com Supabase: login, backup e sincronização entre aparelhos.
 5. Open Finance via agregador (Pluggy/Belvo) — custo alto, fica no plano Pro.
 6. Finanças a dois, widget, lançamento por voz; depois Fase 3 (investimentos, Imposto de Renda).
-7. Identidade final: ícone, splash, nome definitivo.
+7. Identidade final: nome definitivo (logo já feita).
 
 ## Git
 - Branch de trabalho: `claude/personal-finance-gamified-app-2cgfcv` (é também a branch principal do repositório no GitHub).
