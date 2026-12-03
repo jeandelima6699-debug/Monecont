@@ -44,8 +44,8 @@
       }
       #boot .glow {
         position: absolute;
-        width: 340px;
-        height: 340px;
+        width: clamp(420px, 120vw, 560px);
+        height: clamp(420px, 120vw, 560px);
         border-radius: 50%;
         background: radial-gradient(circle, rgba(61, 220, 151, 0.22) 0%, rgba(61, 220, 151, 0.07) 40%, rgba(7, 22, 29, 0) 70%);
         opacity: 0;
@@ -54,8 +54,8 @@
       }
       #boot svg {
         position: relative;
-        width: 104px;
-        height: 104px;
+        width: clamp(140px, 42vw, 188px);
+        height: clamp(140px, 42vw, 188px);
         overflow: visible;
         transform: scale(0.82);
         animation: boot-pop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.05s forwards;
@@ -68,6 +68,8 @@
         stroke-dashoffset: 1;
       }
       #boot .hex {
+        /* Começa no meio de um lado (não num canto) e tem ponta redonda: o contorno fecha sem falha. */
+        stroke-linecap: round;
         stroke: url(#boot-em);
         stroke-width: 60;
         animation: boot-draw 0.75s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards;
@@ -83,6 +85,7 @@
         stroke: #ffffff;
         stroke-width: 60;
         stroke-linejoin: round;
+        stroke-linecap: round;
         stroke-dasharray: 0.12 0.88;
         stroke-dashoffset: 0.12;
         opacity: 0;
@@ -176,8 +179,8 @@
             <stop offset="1" stop-color="#5EE6CB" />
           </linearGradient>
         </defs>
-        <path class="hex" pathLength="1" d="M512 180 L800 346 L800 678 L512 844 L224 678 L224 346 Z" />
-        <path class="shine" pathLength="1" d="M512 180 L800 346 L800 678 L512 844 L224 678 L224 346 Z" />
+        <path class="hex" pathLength="1" d="M656 263 L800 346 L800 678 L512 844 L224 678 L224 346 L512 180 Z" />
+        <path class="shine" pathLength="1" d="M656 263 L800 346 L800 678 L512 844 L224 678 L224 346 L512 180 Z" />
         <path class="m" pathLength="1" d="M378 646 L378 398 L512 534 L646 398 L646 646" />
       </svg>
     </div>

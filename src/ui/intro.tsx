@@ -50,7 +50,7 @@ function NativeIntro() {
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', opacity }]}>
       <Animated.View style={{ transform: [{ scale }] }}>
-        <LogoMark size={120} tile={false} />
+        <LogoMark size={150} tile={false} />
       </Animated.View>
     </Animated.View>
   );
