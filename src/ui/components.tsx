@@ -23,6 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { formatBRL, parseMoney } from '@/core';
+import { webHaptic } from '@/lib/webHaptic';
 import { alpha, C, DESK_MAX_WIDTH, F, MAX_WIDTH, R, S, TAB_SPACE, tint, toneColor, WIDE_BREAKPOINT, WIDE_MAX_WIDTH, type Tone } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -49,7 +50,11 @@ if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getEle
 
 /** Toque leve no celular (no site não faz nada). */
 export function tap(kind: 'light' | 'success' = 'light') {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS === 'web') {
+    // No site só os momentos de conquista vibram; toque comum vibrando em tudo cansa.
+    if (kind === 'success') webHaptic('success');
+    return;
+  }
   if (kind === 'success') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   else void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 }

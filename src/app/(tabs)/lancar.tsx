@@ -82,9 +82,9 @@ export default function Lancar() {
       installments: isCard && kind === 'despesa' ? installments : 1,
       inOpeningBalance: beforeBalance && alreadyInBalance,
     });
-    tap('success');
-    // Entrou dinheiro: confete verde.
+    // Entrou dinheiro: confete verde (já vibra junto). Nos outros casos, um toque de sucesso.
     if (kind === 'receita' && !(beforeBalance && alreadyInBalance)) fireConfetti();
+    else tap('success');
     const whenLabel = date === todayISO ? 'hoje' : `em ${formatDateBR(date).slice(0, 5)}`;
     setSavedMsg(
       installments > 1 && isCard
