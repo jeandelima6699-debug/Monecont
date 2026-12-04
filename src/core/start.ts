@@ -1,5 +1,5 @@
 import { listPayments } from './agenda';
-import { isMovementTx, totalBalance } from './budget';
+import { goalSavedFromAccounts, isMovementTx, totalBalance } from './budget';
 import { addDays, addMonths, dateInMonth, dayOf, daysBetween, daysInMonth, monthOf } from './dates';
 import { sum } from './money';
 import type { Cents, FinanceState, ISODate, MonthKey } from './types';
@@ -111,7 +111,7 @@ export function startingPoint(state: FinanceState, todayISO: ISODate): StartingP
           state.goals
             .filter((g) => g.saved < g.target)
             .map((g) => {
-              const done = sum(g.contributions.filter((c) => monthOf(c.date) === month).map((c) => c.amount));
+              const done = goalSavedFromAccounts(state, g.id, month);
               return Math.max(0, g.monthlyContribution - done);
             }),
         );

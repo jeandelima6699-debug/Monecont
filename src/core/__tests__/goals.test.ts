@@ -121,6 +121,44 @@ describe('guardar dinheiro numa meta', () => {
     expect(monthStatus(planned, '2026-12-04').freeToSpend).toBe(before);
   });
 
+  it('aportes antigos que não saíram da conta não pesam no livre (o caso dos -1.394)', () => {
+    // R$ 20 mil já guardados + dois R$ 1.000 registrados antes de a meta tirar da conta + R$ 1.000 de hoje pela conta.
+    const s0 = {
+      ...base(),
+      goals: [
+        goal({
+          saved: 2200000,
+          target: 5000000,
+          contributions: [
+            { date: '2026-12-01', amount: 100000 },
+            { date: '2026-12-02', amount: 100000 },
+          ],
+        }),
+      ],
+    };
+    const before = monthStatus(s0, '2026-12-04').freeToSpend;
+    const after = contributeToGoal(s0, 'g', 100000, { date: '2026-12-04', accountId: 'a', txId: 't1' });
+    expect(monthStatus(after, '2026-12-04').freeToSpend).toBe(before - 100000);
+  });
+
+  it('apagar o "Guardado na meta" do extrato volta o livre ao que era, mesmo com aportes antigos na meta', () => {
+    const s0 = {
+      ...base(),
+      goals: [goal({ saved: 2200000, target: 5000000, contributions: [{ date: '2026-12-01', amount: 100000 }, { date: '2026-12-02', amount: 100000 }] })],
+    };
+    const before = monthStatus(s0, '2026-12-04').freeToSpend;
+    const back = removeTransaction(contributeToGoal(s0, 'g', 100000, { date: '2026-12-04', accountId: 'a', txId: 't1' }), 't1');
+    expect(monthStatus(back, '2026-12-04').freeToSpend).toBe(before);
+    expect(accountBalance(back, 'a')).toBe(500000);
+    expect(back.goals[0].saved).toBe(2200000);
+  });
+
+  it('guardado fora das contas não tira do livre do mês', () => {
+    const s0 = base();
+    const fora = contributeToGoal(s0, 'g', 100000, { date: '2026-12-04', txId: 't1' });
+    expect(monthStatus(fora, '2026-12-04').freeToSpend).toBe(monthStatus(s0, '2026-12-04').freeToSpend);
+  });
+
   it('aumentar o "Já guardado" à mão não vira aporte do mês', () => {
     const g = editGoalSaved(goal({ saved: 0 }), 50000);
     expect(g.saved).toBe(50000);

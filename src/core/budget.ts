@@ -77,14 +77,23 @@ export function goalContributions(state: FinanceState): Cents {
 }
 
 /**
- * Quanto as metas levam da renda do mês: o maior entre o aporte planejado e o que de fato foi
- * guardado no mês. Guardar além do plano sai do "livre para gastar"; guardar o que já estava
- * planejado não desconta duas vezes. Meta completa só conta o que entrou nela no mês.
+ * Quanto saiu das contas para a meta no mês (lançamentos "Guardado na meta" menos resgates).
+ * Só conta o que tem lançamento: o que foi guardado fora das contas, ou registrado antes de a meta
+ * tirar da conta, não saiu do dinheiro do mês.
+ */
+export function goalSavedFromAccounts(state: FinanceState, goalId: ID, month: MonthKey): Cents {
+  return Math.max(0, -sum(state.transactions.filter((t) => t.goalId === goalId && monthOf(t.date) === month).map((t) => t.amount)));
+}
+
+/**
+ * Quanto as metas levam da renda do mês: o maior entre o aporte planejado e o que de fato saiu
+ * das contas para ela no mês. Guardar além do plano sai do "livre para gastar"; guardar o que já
+ * estava planejado não desconta duas vezes. Meta completa só conta o que entrou nela no mês.
  */
 export function goalsCommitted(state: FinanceState, month: MonthKey): Cents {
   return sum(
     state.goals.map((g) => {
-      const done = Math.max(0, sum(g.contributions.filter((c) => monthOf(c.date) === month).map((c) => c.amount)));
+      const done = goalSavedFromAccounts(state, g.id, month);
       const planned = g.saved < g.target ? g.monthlyContribution : 0;
       return Math.max(planned, done);
     }),
