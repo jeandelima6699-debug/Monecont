@@ -64,6 +64,9 @@ export default function MetaForm() {
         <Field label="Nome" value={name} onChangeText={setName} placeholder="Ex.: Notebook novo" />
         <MoneyField label={kind === 'divida' ? 'Valor da dívida' : 'Valor da meta'} value={target} onChange={setTarget} />
         <MoneyField label={kind === 'divida' ? 'Já quitado' : 'Já guardado'} value={saved} onChange={setSaved} />
+        {kind !== 'divida' ? (
+          <T variant="small">O que já estava separado antes. Não mexe no saldo das contas; para tirar da conta agora, use os botões da meta.</T>
+        ) : null}
         <MoneyField label="Quanto vai guardar por mês" value={monthly} onChange={setMonthly} />
         {kind === 'divida' && <Field label="Juros ao mês (%)" value={rate} onChangeText={setRate} keyboardType="decimal-pad" placeholder="Ex.: 12,5" />}
       </Card>

@@ -18,6 +18,7 @@ import {
 } from '@/core';
 import { useOverview } from '@/store/derived';
 import { useFinance } from '@/store/useFinance';
+import { GoalGrowth } from '@/ui/goalGrowth';
 import { Bar, Button, Card, Empty, IconBadge, MoneyField, Pill, Row, Screen, SectionHeader, Spread, T, type IconName } from '@/ui/components';
 import { C, S, tint } from '@/ui/theme';
 
@@ -86,7 +87,7 @@ export default function Metas() {
           onAction={() => router.push('/meta-form')}
         />
       ) : (
-        s.goals.map((g) => <GoalCard key={g.id} goal={g} month={o.month} />)
+        s.goals.map((g) => <GoalCard key={g.id} goal={g} month={o.month} todayISO={o.todayISO} />)
       )}
 
       {debts.length > 1 && (
@@ -115,13 +116,25 @@ export default function Metas() {
   );
 }
 
-function GoalCard({ goal: g, month }: { goal: Goal; month: string }) {
+function GoalCard({ goal: g, month, todayISO }: { goal: Goal; month: string; todayISO: string }) {
   const contribute = useFinance((s) => s.contributeGoal);
+  const accounts = useFinance((s) => s.accounts);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(0);
+  // De onde sai o dinheiro: uma das contas ou "fora das contas" (null). Toque troca.
+  const [from, setFrom] = useState<string | null>(accounts[0]?.id ?? null);
+  const [done, setDone] = useState('');
   const status = STATUS[goalStatus(g, month)];
   const eta = projectedCompletion(g, month);
   const pct = goalProgress(g);
+  const fromName = accounts.find((a) => a.id === from)?.name;
+  const options: (string | null)[] = [...accounts.map((a) => a.id), null];
+  const nextFrom = () => setFrom(options[(options.indexOf(from) + 1) % options.length] ?? null);
+  const save = (v: number) => {
+    contribute(g.id, v, from);
+    setDone(fromName ? `${formatBRL(v)} saiu de ${fromName} e foi para a meta.` : `${formatBRL(v)} guardado na meta.`);
+    setTimeout(() => setDone(''), 4000);
+  };
 
   return (
     <Card>
@@ -140,6 +153,7 @@ function GoalCard({ goal: g, month }: { goal: Goal; month: string }) {
         <T variant="small">{Math.round(pct * 100)}%{g.monthlyContribution > 0 ? ` · ${formatBRL(g.monthlyContribution)}/mês` : ''}</T>
         <T variant="small">{eta ? `previsão ${monthYearLabel(eta)}` : 'defina um aporte'}</T>
       </Spread>
+      <GoalGrowth goal={g} todayISO={todayISO} />
       {open ? (
         <View style={{ gap: S.sm }}>
           <MoneyField label="Quanto guardou agora?" value={value} onChange={setValue} autoFocus />
@@ -148,7 +162,7 @@ function GoalCard({ goal: g, month }: { goal: Goal; month: string }) {
             <Button
               label="Guardar"
               onPress={() => {
-                if (value > 0) contribute(g.id, value);
+                if (value > 0) save(value);
                 setValue(0);
                 setOpen(false);
               }}
@@ -160,11 +174,24 @@ function GoalCard({ goal: g, month }: { goal: Goal; month: string }) {
       ) : (
         <Row>
           {[5000, 10000].map((v) => (
-            <Button key={v} label={`+${formatBRL(v).replace(',00', '')}`} variant="ghost" onPress={() => contribute(g.id, v)} style={{ flex: 1, paddingVertical: 9 }} />
+            <Button key={v} label={`+${formatBRL(v).replace(',00', '')}`} variant="ghost" onPress={() => save(v)} style={{ flex: 1, paddingVertical: 9 }} />
           ))}
           <Button label="Outro" variant="ghost" onPress={() => setOpen(true)} style={{ flex: 1, paddingVertical: 9 }} />
         </Row>
       )}
+      {accounts.length > 0 ? (
+        <Pressable onPress={nextFrom} hitSlop={8} accessibilityRole="button" accessibilityLabel="Trocar de onde sai o dinheiro">
+          <Row style={{ gap: 6 }}>
+            <Ionicons name="swap-horizontal" size={14} color={C.muted} />
+            <T variant="small">{fromName ? `Sai de: ${fromName}` : 'Guardado fora das contas (não mexe no saldo)'}</T>
+          </Row>
+        </Pressable>
+      ) : null}
+      {done ? (
+        <T variant="small" color={C.mint}>
+          {done}
+        </T>
+      ) : null}
     </Card>
   );
 }

@@ -1,4 +1,5 @@
-import type { Cents, ISODate, ReserveWhere } from './types';
+import { daysBetween, parseISO, toISODate } from './dates';
+import type { Cents, Goal, ISODate, ReserveWhere } from './types';
 
 /**
  * Reserva x CDI: quanto a reserva rende onde está e quanto renderia em outras classes.
@@ -128,3 +129,127 @@ export function parseSgs(json: unknown): { date: ISODate; value: number } | null
   if (!m || !Number.isFinite(value)) return null;
   return { date: `${m[3]}-${m[2]}-${m[1]}`, value };
 }
+
+// ---------------------------------------------------------------------------
+// Projeção de quanto uma meta vai render ("daqui a 5 meses terá X").
+// ---------------------------------------------------------------------------
+
+/**
+ * IR da renda fixa tributada pela tabela regressiva, conforme o tempo de cada aplicação:
+ * até 180 dias 22,5%; até 360, 20%; até 720, 17,5%; depois, 15%.
+ */
+export function irRegressive(days: number): number {
+  if (days <= 180) return 0.225;
+  if (days <= 360) return 0.2;
+  if (days <= 720) return 0.175;
+  return 0.15;
+}
+
+/** Rendimento bruto ao ano (fração), antes do IR. */
+export function grossYearRate(where: ReserveWhere, r: Rates, pctCdi = 100): number {
+  if (where === 'conta') return 0;
+  if (where === 'poupanca') return poupancaYear(r);
+  return (r.cdiYear / 100) * (pctCdi / 100);
+}
+
+/** Data `n` meses depois (mesmo dia; vira o último dia quando o mês é mais curto). */
+export function addMonthsISO(date: ISODate, n: number): ISODate {
+  const d = parseISO(date);
+  const day = d.getDate();
+  const target = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(day, last));
+  return toISODate(target);
+}
+
+export interface GrowthProjection {
+  months: number;
+  /** Dia da projeção. */
+  date: ISODate;
+  /** Dinheiro que entrou na meta: o guardado hoje + os aportes previstos até lá. */
+  invested: Cents;
+  /** Rendimento bruto no período. */
+  grossGain: Cents;
+  /** IR se resgatar nesse dia (só na renda fixa tributada). */
+  tax: Cents;
+  /** Rendimento depois do IR. */
+  netGain: Cents;
+  /** Quanto a meta terá: investido + rendimento líquido. */
+  total: Cents;
+  /** Ano líquido equivalente, para mostrar "≈ x% ao ano". */
+  netYearApprox: number;
+}
+
+/**
+ * Projeta uma meta: o que já está guardado e os aportes mensais previstos rendem juros compostos
+ * mês a mês na classe onde o dinheiro está. O IR é calculado por aplicação, pelo tempo que cada uma
+ * ficou (contando desde o dia em que entrou), como se tudo fosse resgatado no fim.
+ * O rendimento passado não é somado: o app guarda o que entrou, não o extrato do investimento.
+ * IOF (só nos primeiros 30 dias) fica de fora: é pequeno e some depois de um mês.
+ */
+export function projectGrowth(input: {
+  lots: { date: ISODate; amount: Cents }[];
+  monthly: Cents;
+  where: ReserveWhere;
+  pctCdi?: number;
+  rates: Rates;
+  from: ISODate;
+  months: number;
+}): GrowthProjection {
+  const { where, rates, from, months } = input;
+  const end = addMonthsISO(from, months);
+  const rm = monthlyFromYear(grossYearRate(where, rates, input.pctCdi));
+  const taxed = where === 'cdi';
+  const all = [
+    ...input.lots.filter((l) => l.amount > 0).map((l) => ({ ...l, grow: months })),
+    ...Array.from({ length: input.monthly > 0 ? months : 0 }, (_, i) => ({
+      date: addMonthsISO(from, i + 1),
+      amount: input.monthly,
+      grow: months - (i + 1),
+    })),
+  ];
+  let invested = 0;
+  let grossGain = 0;
+  let tax = 0;
+  for (const lot of all) {
+    const gain = Math.round(lot.amount * (Math.pow(1 + rm, lot.grow) - 1));
+    invested += lot.amount;
+    grossGain += gain;
+    if (taxed && gain > 0) tax += Math.round(gain * irRegressive(daysBetween(lot.date, end)));
+  }
+  const netGain = grossGain - tax;
+  // Taxa ao ano já sem a parte do IR que coube neste prazo.
+  const netYearApprox = yearFromMonthly(rm) * (grossGain > 0 ? netGain / grossGain : 1);
+  return { months, date: end, invested, grossGain, tax, netGain, total: invested + netGain, netYearApprox };
+}
+
+/**
+ * As "aplicações" de uma meta: cada aporte com a sua data, e o que já estava guardado no cadastro
+ * (o que sobra do total) com a data de criação da meta.
+ */
+export function goalLots(goal: Pick<Goal, 'saved' | 'createdAt' | 'contributions'>): { date: ISODate; amount: Cents }[] {
+  const fromContributions = goal.contributions.reduce((a, c) => a + c.amount, 0);
+  const lots = goal.contributions.filter((c) => c.amount > 0).map((c) => ({ date: c.date, amount: c.amount }));
+  // Resgates tiram das aplicações mais antigas primeiro.
+  let withdrawn = -goal.contributions.filter((c) => c.amount < 0).reduce((a, c) => a + c.amount, 0);
+  for (const l of lots) {
+    const take = Math.min(l.amount, withdrawn);
+    l.amount -= take;
+    withdrawn -= take;
+  }
+  const initial = goal.saved - fromContributions;
+  if (initial > 0) lots.unshift({ date: goal.createdAt, amount: initial });
+  return lots.filter((l) => l.amount > 0);
+}
+
+/** Projeção de uma meta onde o dinheiro está; sem "onde está" informado, nada a projetar. */
+export function projectGoal(goal: Goal, rates: Rates, today: ISODate, months: number): GrowthProjection | null {
+  if (!goal.reserveWhere || goal.kind === 'divida') return null;
+  const lots = goalLots(goal);
+  const room = Math.max(0, goal.target - goal.saved);
+  // O aporte mensal para quando a meta é atingida.
+  const monthly = room > 0 ? goal.monthlyContribution : 0;
+  return projectGrowth({ lots, monthly, where: goal.reserveWhere, pctCdi: goal.reservePctCdi, rates, from: today, months });
+}
+
+export const WHERE_LABEL = LABEL;

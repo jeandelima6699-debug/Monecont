@@ -125,7 +125,18 @@ export function removeTransaction<S extends FinanceState>(
     ? state.cards.map((c) => (c.id === unmark.card.id ? { ...c, paidInvoices: c.paidInvoices.filter((m) => m !== unmark.month) } : c))
     : state.cards;
 
-  return { ...state, transactions, recurrences, bills, cards };
+  // Lançamento de "guardar na meta": apagar devolve o valor (a meta volta a ter o que tinha).
+  const goals = t.goalId
+    ? state.goals.map((g) => {
+        if (g.id !== t.goalId) return g;
+        const value = -t.amount;
+        const i = g.contributions.findIndex((c) => c.amount === value && c.date === t.date);
+        const contributions = i >= 0 ? g.contributions.filter((_, k) => k !== i) : g.contributions;
+        return { ...g, saved: Math.max(0, g.saved - value), contributions };
+      })
+    : state.goals;
+
+  return { ...state, transactions, recurrences, bills, cards, goals };
 }
 
 /**

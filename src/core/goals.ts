@@ -1,6 +1,7 @@
 import { averageVariable, fixedExpenses } from './budget';
 import { addMonths, monthDiff } from './dates';
-import type { Cents, FinanceState, Goal, MonthKey } from './types';
+import { fingerprintManual } from './import/dedup';
+import type { Cents, FinanceState, Goal, ID, ISODate, MonthKey, Transaction } from './types';
 
 /** Custo de vida mensal: despesas fixas + média do variável. */
 export function monthlyCostOfLiving(state: FinanceState, current: MonthKey): Cents {
@@ -71,4 +72,41 @@ export function futureValue(monthly: Cents, years: number, annualRate: number, i
   const n = Math.round(years * 12);
   if (r === 0) return initial + monthly * n;
   return Math.round(initial * Math.pow(1 + r, n) + monthly * ((Math.pow(1 + r, n) - 1) / r));
+}
+
+/**
+ * Guardar dinheiro numa meta (ou resgatar, com valor negativo).
+ * O dinheiro sai de verdade da conta escolhida: vira um lançamento de "Aplicação / resgate",
+ * que mexe no saldo mas não conta como gasto. Sem conta escolhida (ou sem contas), só a meta muda,
+ * para quem guarda fora das contas cadastradas.
+ */
+export function contributeToGoal<S extends FinanceState>(
+  state: S,
+  goalId: ID,
+  amount: Cents,
+  opts: { date: ISODate; accountId?: ID; txId: ID },
+): S {
+  const goal = state.goals.find((g) => g.id === goalId);
+  if (!goal || amount === 0) return state;
+  // Resgate não tira mais do que a meta tem.
+  const value = amount < 0 ? -Math.min(goal.saved, -amount) : amount;
+  if (value === 0) return state;
+  const goals = state.goals.map((g) =>
+    g.id === goalId ? { ...g, saved: g.saved + value, contributions: [...g.contributions, { date: opts.date, amount: value }] } : g,
+  );
+  const account = opts.accountId && state.accounts.some((a) => a.id === opts.accountId) ? opts.accountId : undefined;
+  if (!account) return { ...state, goals };
+  const tx: Transaction = {
+    id: opts.txId,
+    date: opts.date,
+    description: value > 0 ? `Guardado na meta ${goal.name}` : `Resgate da meta ${goal.name}`,
+    amount: -value,
+    categoryId: 'investimento',
+    accountId: account,
+    source: 'manual',
+    fingerprint: fingerprintManual(`acc:${account}`, opts.txId),
+    goalId,
+  };
+  const transactions = [tx, ...state.transactions].sort((a, b) => b.date.localeCompare(a.date));
+  return { ...state, goals, transactions };
 }

@@ -95,6 +95,8 @@ export interface Transaction {
   billId?: ID;
   /** Fatura de cartão paga por este lançamento. */
   invoice?: { cardId: ID; month: MonthKey };
+  /** Dinheiro guardado (negativo) ou resgatado (positivo) numa meta. */
+  goalId?: ID;
   /** Parcela de um parcelamento. O dinheiro das parcelas é contado pelo plano, não pela transação. */
   installment?: { planId: ID; number: number; total: number };
   /**

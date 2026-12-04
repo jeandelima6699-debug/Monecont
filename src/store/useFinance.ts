@@ -20,6 +20,7 @@ import {
   refreshCategoryColors,
   paymentTransactions,
   removeTransaction,
+  contributeToGoal,
   recurrenceFromEntry,
   unmarkPayment,
   today,
@@ -114,7 +115,8 @@ interface Actions {
   /** Onde a reserva está guardada (tela Reserva x CDI). */
   setReserveWhere: (goalId: ID, where: ReserveWhere, pctCdi?: number) => void;
   deleteGoal: (id: ID) => void;
-  contributeGoal: (id: ID, amount: Cents) => void;
+  /** Guarda na meta tirando da conta (padrão: a primeira). `null` = guardado fora das contas, só a meta muda. */
+  contributeGoal: (id: ID, amount: Cents, accountId?: ID | null) => void;
 
   applyImport: (preview: ImportPreview, accepted: RecurrenceSuggestion[]) => void;
   completeMission: (id: string, xp: number, title: string) => void;
@@ -423,15 +425,16 @@ export const useFinance = create<FinanceStore>()(
       setReserveWhere: (goalId, where, pctCdi) =>
         set((s) => ({ goals: s.goals.map((g) => (g.id === goalId ? { ...g, reserveWhere: where, reservePctCdi: pctCdi } : g)) })),
       deleteGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id) })),
-      contributeGoal: (id, amount) =>
-        set((s) => ({
-          goals: s.goals.map((g) =>
-            g.id === id
-              ? { ...g, saved: Math.max(0, g.saved + amount), contributions: [...g.contributions, { date: today(), amount }] }
-              : g,
-          ),
-          progress: progressFor(s, amount > 0 ? XP.goalContribution : 0),
-        })),
+      contributeGoal: (id, amount, accountId) =>
+        set((s) => {
+          const account = accountId === null ? undefined : (accountId ?? firstAccountId(s));
+          const next = contributeToGoal(s, id, amount, { date: today(), accountId: account, txId: newId() });
+          return {
+            goals: next.goals,
+            transactions: next.transactions,
+            progress: progressFor(s, amount > 0 ? XP.goalContribution : 0),
+          };
+        }),
 
       applyImport: (preview, accepted) =>
         set((s) => {
