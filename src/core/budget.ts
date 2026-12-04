@@ -76,6 +76,21 @@ export function goalContributions(state: FinanceState): Cents {
   return sum(state.goals.filter((g) => g.saved < g.target).map((g) => g.monthlyContribution));
 }
 
+/**
+ * Quanto as metas levam da renda do mês: o maior entre o aporte planejado e o que de fato foi
+ * guardado no mês. Guardar além do plano sai do "livre para gastar"; guardar o que já estava
+ * planejado não desconta duas vezes. Meta completa só conta o que entrou nela no mês.
+ */
+export function goalsCommitted(state: FinanceState, month: MonthKey): Cents {
+  return sum(
+    state.goals.map((g) => {
+      const done = Math.max(0, sum(g.contributions.filter((c) => monthOf(c.date) === month).map((c) => c.amount)));
+      const planned = g.saved < g.target ? g.monthlyContribution : 0;
+      return Math.max(planned, done);
+    }),
+  );
+}
+
 export interface MonthProjection {
   month: MonthKey;
   income: Cents;
@@ -120,9 +135,9 @@ export function projectTimeline(state: FinanceState, current: MonthKey, opts: Pr
       fixed,
       installments: inst,
       bills,
-      goals,
+      goals: isCurrent ? goalsCommitted(state, month) : goals,
       variable,
-      balance: monthIncome - fixed - inst - bills - goals - variable,
+      balance: monthIncome - fixed - inst - bills - (isCurrent ? goalsCommitted(state, month) : goals) - variable,
       isCurrent,
     });
   }
@@ -144,7 +159,7 @@ export interface MonthStatus {
 export function monthStatus(state: FinanceState, todayISO: string): MonthStatus {
   const month = monthOf(todayISO);
   const income = Math.max(expectedIncome(state, month), actualIncome(state, month));
-  const committed = fixedExpenses(state) + installmentsDue(state.plans, month) + billsDue(state, month) + goalContributions(state);
+  const committed = fixedExpenses(state) + installmentsDue(state.plans, month) + billsDue(state, month) + goalsCommitted(state, month);
   const variableBudget = income - committed;
   const spent = variableSpent(state, month);
   return {

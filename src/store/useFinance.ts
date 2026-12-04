@@ -21,6 +21,8 @@ import {
   paymentTransactions,
   removeTransaction,
   contributeToGoal,
+  editGoalSaved,
+  repairGoalHistory,
   recurrenceFromEntry,
   unmarkPayment,
   today,
@@ -182,7 +184,7 @@ export const useFinance = create<FinanceStore>()(
           };
         }),
 
-      restoreBackup: (state) => set(() => ({ ...refreshCategoryColors(reconcileRecurrences(state).state), celebrations: [] })),
+      restoreBackup: (state) => set(() => ({ ...repairGoalHistory(refreshCategoryColors(reconcileRecurrences(state).state)), celebrations: [] })),
       resetAll: () => set(() => ({ ...emptyState(today()), celebrations: [] })),
       setObjective: (objective) => set((s) => ({ profile: { ...s.profile, objective } })),
 
@@ -419,7 +421,7 @@ export const useFinance = create<FinanceStore>()(
       upsertGoal: (g) =>
         set((s) => ({
           goals: g.id
-            ? s.goals.map((x) => (x.id === g.id ? { ...x, ...g, id: x.id, saved: g.saved ?? x.saved } : x))
+            ? s.goals.map((x) => (x.id === g.id ? editGoalSaved({ ...x, ...g, id: x.id, saved: x.saved }, g.saved ?? x.saved) : x))
             : [...s.goals, { ...g, id: newId(), saved: g.saved ?? 0, createdAt: today(), contributions: [] }],
         })),
       setReserveWhere: (goalId, where, pctCdi) =>
@@ -508,11 +510,13 @@ export const useFinance = create<FinanceStore>()(
       name: 'monecont-v1',
       // v2: arruma fixas cadastradas à mão que duplicavam com o extrato importado.
       // v3: troca as cores roxas das categorias padrão pela paleta nova.
-      version: 3,
+      // v4: tira do histórico das metas aportes que foram desfeitos à mão no "Já guardado".
+      version: 4,
       migrate: (persisted, version) => {
         let data = persisted as FinanceState;
         if (version < 2 && data?.recurrences && data?.transactions) data = reconcileRecurrences(data).state;
         if (version < 3 && data?.categories) data = refreshCategoryColors(data);
+        if (version < 4 && data?.goals && data?.transactions) data = repairGoalHistory(data);
         return data;
       },
       storage: createJSONStorage(() => AsyncStorage),

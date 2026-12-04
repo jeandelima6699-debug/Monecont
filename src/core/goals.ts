@@ -80,6 +80,53 @@ export function futureValue(monthly: Cents, years: number, annualRate: number, i
  * que mexe no saldo mas não conta como gasto. Sem conta escolhida (ou sem contas), só a meta muda,
  * para quem guarda fora das contas cadastradas.
  */
+/**
+ * "Já guardado" editado à mão. Se diminuiu, tira a diferença dos aportes mais recentes: senão um
+ * aporte desfeito continuaria contando como "guardado este mês" (e o livre para gastar não desceria
+ * ao guardar de novo). Se aumentou, é dinheiro que já estava separado antes: só o saldo da meta muda.
+ */
+export function editGoalSaved(goal: Goal, saved: Cents): Goal {
+  let cut = goal.saved - saved;
+  if (cut <= 0) return { ...goal, saved };
+  const contributions = goal.contributions.map((c) => ({ ...c }));
+  for (let i = contributions.length - 1; i >= 0 && cut > 0; i--) {
+    if (contributions[i].amount <= 0) continue;
+    const take = Math.min(contributions[i].amount, cut);
+    contributions[i].amount -= take;
+    cut -= take;
+  }
+  return { ...goal, saved, contributions: contributions.filter((c) => c.amount !== 0) };
+}
+
+/**
+ * Conserta metas cujo histórico de aportes soma mais do que a meta tem (o "Já guardado" foi
+ * diminuído à mão antes de `editGoalSaved` existir). Tira primeiro os aportes sem lançamento na
+ * conta (os que não saíram de lugar nenhum), dos mais antigos para os mais novos.
+ */
+export function repairGoalHistory<S extends FinanceState>(state: S): S {
+  let changed = false;
+  const goals = state.goals.map((g) => {
+    let excess = g.contributions.reduce((a, c) => a + c.amount, 0) - g.saved;
+    if (excess <= 0) return g;
+    changed = true;
+    const withTx = (c: { date: ISODate; amount: Cents }) =>
+      state.transactions.some((t) => t.goalId === g.id && t.date === c.date && -t.amount === c.amount);
+    const contributions = g.contributions.map((c) => ({ ...c }));
+    const order = contributions
+      .map((c, i) => ({ c, i }))
+      .filter(({ c }) => c.amount > 0)
+      .sort((a, b) => Number(withTx(a.c)) - Number(withTx(b.c)) || a.i - b.i);
+    for (const { c } of order) {
+      if (excess <= 0) break;
+      const take = Math.min(c.amount, excess);
+      c.amount -= take;
+      excess -= take;
+    }
+    return { ...g, contributions: contributions.filter((c) => c.amount !== 0) };
+  });
+  return changed ? { ...state, goals } : state;
+}
+
 export function contributeToGoal<S extends FinanceState>(
   state: S,
   goalId: ID,

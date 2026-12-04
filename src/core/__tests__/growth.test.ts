@@ -89,6 +89,20 @@ describe('quanto a meta vai render', () => {
     ]);
   });
 
+  it('"Já guardado" zerado à mão e guardado de novo pela conta: rende só o que está na meta', () => {
+    // Antes da correção, R$ 1.000 entraram sem sair da conta; a pessoa zera o "Já guardado" e guarda de novo.
+    const lots = goalLots({
+      saved: 100000,
+      createdAt: '2026-11-20',
+      contributions: [
+        { date: '2026-11-25', amount: 100000 },
+        { date: '2026-12-04', amount: 100000 },
+      ],
+    });
+    expect(lots).toEqual([{ date: '2026-12-04', amount: 100000 }]);
+    expect(goalLots({ saved: 0, createdAt: '2026-11-20', contributions: [{ date: '2026-11-25', amount: 100000 }] })).toEqual([]);
+  });
+
   it('sem saber onde o dinheiro está, ou meta de dívida, não projeta', () => {
     expect(projectGoal(goal({ reserveWhere: undefined }), rates, '2026-12-04', 5)).toBeNull();
     expect(projectGoal(goal({ kind: 'divida' }), rates, '2026-12-04', 5)).toBeNull();

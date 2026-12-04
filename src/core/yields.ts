@@ -239,6 +239,15 @@ export function goalLots(goal: Pick<Goal, 'saved' | 'createdAt' | 'contributions
   }
   const initial = goal.saved - fromContributions;
   if (initial > 0) lots.unshift({ date: goal.createdAt, amount: initial });
+  // "Já guardado" editado à mão para menos do que os aportes somam: o saldo da meta manda,
+  // e o que sobra sai das aplicações mais antigas (senão o rendimento contaria dinheiro que não está lá).
+  let excess = lots.reduce((a, l) => a + l.amount, 0) - Math.max(0, goal.saved);
+  for (const l of lots) {
+    if (excess <= 0) break;
+    const take = Math.min(l.amount, excess);
+    l.amount -= take;
+    excess -= take;
+  }
   return lots.filter((l) => l.amount > 0);
 }
 

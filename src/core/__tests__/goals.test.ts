@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { accountBalance, spendByCategory, totalBalance } from '../budget';
-import { contributeToGoal } from '../goals';
+import { accountBalance, monthStatus, projectTimeline, spendByCategory, totalBalance } from '../budget';
+import { contributeToGoal, editGoalSaved, repairGoalHistory } from '../goals';
 import { removeTransaction } from '../remove';
 import { startingPoint } from '../start';
 import { emptyState } from '../state';
@@ -71,6 +71,60 @@ describe('guardar dinheiro numa meta', () => {
     expect(accountBalance(s, 'a')).toBe(500000);
     expect(s.transactions).toEqual([]);
     expect(s.goals[0].saved).toBe(100000);
+  });
+
+  it('zerar o "Já guardado" à mão e guardar de novo pela conta: o livre desce os R$ 1.000', () => {
+    // Antes da correção: R$ 1.000 entraram na meta sem sair da conta.
+    const antigo = { ...base(), goals: [goal({ saved: 100000, contributions: [{ date: '2026-12-02', amount: 100000 }] })] };
+    const zerado = { ...antigo, goals: [editGoalSaved(antigo.goals[0], 0)] };
+    expect(zerado.goals[0].contributions).toEqual([]);
+    const certo = contributeToGoal(zerado, 'g', 100000, { date: '2026-12-04', accountId: 'a', txId: 't1' });
+    expect(accountBalance(certo, 'a')).toBe(400000);
+    expect(startingPoint(certo, '2026-12-04').free).toBe(startingPoint(antigo, '2026-12-04').free - 100000);
+  });
+
+  it('conserta o histórico de quem já zerou à mão e guardou de novo: some o aporte que não saiu da conta', () => {
+    const zeradoAntes = { ...base(), goals: [goal({ saved: 0, contributions: [{ date: '2026-12-02', amount: 100000 }] })] };
+    const guardou = contributeToGoal(zeradoAntes, 'g', 100000, { date: '2026-12-04', accountId: 'a', txId: 't1' });
+    expect(guardou.goals[0].contributions).toHaveLength(2);
+    const ok = repairGoalHistory(guardou);
+    expect(ok.goals[0].contributions).toEqual([{ date: '2026-12-04', amount: 100000 }]);
+    expect(ok.goals[0].saved).toBe(100000);
+    // Com aporte mensal de R$ 2.000, ainda faltam R$ 1.000 no mês (não R$ 0).
+    const comAporte = { ...ok, goals: [{ ...ok.goals[0], monthlyContribution: 200000 }] };
+    expect(startingPoint(comAporte, '2026-12-04').goalsAhead).toBe(100000);
+    // Histórico já certo não muda.
+    expect(repairGoalHistory(ok)).toBe(ok);
+  });
+
+  it('livre para gastar do mês: guardar R$ 1.000 sem aporte planejado tira R$ 1.000 (1.605 → 605)', () => {
+    const s0 = {
+      ...base(),
+      profile: { ...base().profile, createdAt: '2026-11-01' },
+      goals: [goal({ saved: 2000000, target: 5000000 })],
+    };
+    const before = monthStatus(s0, '2026-12-04').freeToSpend;
+    const after = contributeToGoal(s0, 'g', 100000, { date: '2026-12-04', accountId: 'a', txId: 't1' });
+    expect(after.goals[0].saved).toBe(2100000);
+    expect(monthStatus(after, '2026-12-04').freeToSpend).toBe(before - 100000);
+    // A linha do tempo do mês atual concorda.
+    expect(projectTimeline(after, '2026-12')[0].balance).toBe(projectTimeline(s0, '2026-12')[0].balance - 100000);
+  });
+
+  it('com aporte planejado de R$ 400, guardar R$ 1.000 tira só os R$ 600 que passaram do plano', () => {
+    const s0 = { ...base(), goals: [goal({ saved: 2000000, target: 5000000, monthlyContribution: 40000 })] };
+    const before = monthStatus(s0, '2026-12-04').freeToSpend;
+    const after = contributeToGoal(s0, 'g', 100000, { date: '2026-12-04', accountId: 'a', txId: 't1' });
+    expect(monthStatus(after, '2026-12-04').freeToSpend).toBe(before - 60000);
+    // Guardar só o planejado não desconta duas vezes.
+    const planned = contributeToGoal(s0, 'g', 40000, { date: '2026-12-04', accountId: 'a', txId: 't1' });
+    expect(monthStatus(planned, '2026-12-04').freeToSpend).toBe(before);
+  });
+
+  it('aumentar o "Já guardado" à mão não vira aporte do mês', () => {
+    const g = editGoalSaved(goal({ saved: 0 }), 50000);
+    expect(g.saved).toBe(50000);
+    expect(g.contributions).toEqual([]);
   });
 
   it('apagar o lançamento devolve o dinheiro para a conta e tira da meta', () => {
